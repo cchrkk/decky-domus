@@ -86,28 +86,22 @@ and install it with Decky's zip installer, or extract it to
 entity and an action (toggle, turn on, turn off, press). Any key name in the
 selector can be used.
 
-Steam Input cannot bind `F13`–`F24`, so the defaults use the function keys that
-its keyboard actually offers. Pick keys your game does not already use.
+Hotkeys read a **physical keyboard** only. On SteamOS, Steam Input grabs the
+controller devices, so a controller button mapped to a key never reaches
+`/dev/input` and cannot be seen by a plugin. There is no udev or root workaround
+for that: the grab is exclusive at the kernel level.
 
-The Deck cannot intercept a controller button from a normal plugin, so the
-mapping is done by Steam Input:
+The Deck cannot intercept a controller button from a normal plugin, so keyboard
+hotkeys are the only supported path:
 
-1. In Steam Input, map the button or combo you want to a key such as `F1`.
+1. On a keyboard, press the key you want to use.
 2. In Domus, set that same key and choose the entity/action.
 3. The backend listens on `/dev/input/event*` read-only and calls Home
    Assistant when the key arrives.
 
-Decky starts plugin backends as `deck` without supplementary groups, so they
-cannot read `/dev/input/event*` even when `deck` is in the `input` group. Domus
-therefore sets the Decky `root` flag in `plugin.json`: the backend can read the
-Steam Input virtual keyboard directly, with no udev rule and no system file
-changes. The cost is that the plugin process runs as root; see
-[SECURITY.md](SECURITY.md).
-
-The listener rescans `/dev/input` every two seconds, so controller virtual
-keyboards that appear later are picked up. The Hotkeys page shows the last key
-received: press the mapped button and check that the key appears there before
-blaming Home Assistant.
+The listener rescans `/dev/input` every two seconds. The Hotkeys page shows the
+last key received; press the key and check that it appears there before blaming
+Home Assistant.
 
 ## Layout and icons
 

@@ -51,12 +51,9 @@ back to the phone.
   call.
 - The optional hotkey listener opens `/dev/input/event*` read-only, does not
   grab the devices, and only acts on the key names configured in the Hotkeys
-  page. Decky starts plugin backends without supplementary groups, so Domus
-  carries the Decky `root` flag to read the Steam Input virtual keyboard without
-  a udev rule. That means the plugin backend runs as root: a bug in the plugin
-  or its Python dependencies would run with full privileges on the Deck. The
-  HTTP API is still gated by the pairing key and binds only the LAN. If you do
-  not need hotkeys, remove the `root` flag from `plugin.json` before installing.
+  page. It works with a physical keyboard; controller buttons mapped in Steam
+  Input are grabbed by Steam and never reach `/dev/input`, so they cannot be
+  used. The listener has no extra privileges.
 
 ## Reporting
 
