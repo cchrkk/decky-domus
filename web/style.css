@@ -346,6 +346,12 @@ button:hover:not(:disabled) { border-color: var(--accent); }
 .item-row.drag-over { outline: 1px solid var(--accent); outline-offset: -1px; background: #1a2130; }
 
 .item-handle {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 24px;
+  min-height: 32px;
+  margin: -4px 0;
   flex: 0 0 auto;
   color: var(--muted);
   font-size: 18px;
