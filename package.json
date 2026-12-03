@@ -1,6 +1,6 @@
 {
   "name": "decky-domus",
-  "version": "0.2.2",
+  "version": "0.3.0",
   "description": "Decky plugin to control Home Assistant entities, paired from a phone via QR code",
   "type": "module",
   "scripts": {
@@ -21,6 +21,7 @@
   "devDependencies": {
     "@decky/rollup": "^1.0.2",
     "@decky/ui": "^4.11.0",
+    "@mdi/js": "^7.4.47",
     "@types/react": "19.1.1",
     "@types/react-dom": "19.1.1",
     "@types/react-router": "5.1.20",

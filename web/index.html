@@ -10,7 +10,7 @@
 </head>
 <body>
   <header class="top">
-    <div class="brand">
+    <div id="brandHome" class="brand" role="button" tabindex="0" aria-label="Domus home">
       <img class="brand-icon" src="/assets/icon.svg" alt="" />
       <img class="brand-wordmark" src="/assets/wordmark-on-dark.svg" alt="Domus" />
     </div>
@@ -40,6 +40,23 @@
       </label>
 
       <label class="field">
+        <span data-i18n="size.label">Button size</span>
+        <select id="tileSize" class="select">
+          <option value="small" data-i18n="size.small">Small</option>
+          <option value="normal" data-i18n="size.normal">Medium</option>
+          <option value="large" data-i18n="size.large">Large</option>
+        </select>
+      </label>
+
+      <label class="field">
+        <span data-i18n="view.label">Deck view</span>
+        <select id="viewMode" class="select">
+          <option value="list" data-i18n="view.list">List</option>
+          <option value="glance" data-i18n="view.glance">Glance</option>
+        </select>
+      </label>
+
+      <label class="field">
         <span data-i18n="setup.urlLabel">Home Assistant URL</span>
         <input id="haUrl" inputmode="url" autocomplete="url" spellcheck="false" placeholder="http://homeassistant.local:8123" />
       </label>
@@ -54,10 +71,13 @@
       <div class="actions">
         <button id="saveConfig" class="primary" data-i18n="setup.verify">Verify and save</button>
         <button id="openHa" class="ghost" type="button" data-i18n="setup.openHa">Open HA</button>
+        <button id="setupToPanel" class="ghost" type="button" data-i18n="nav.back" hidden>Back</button>
       </div>
 
       <div class="divider"></div>
-      <button id="disconnect" class="danger ghost" type="button" hidden data-i18n="setup.disconnect">Disconnect Home Assistant</button>
+      <div class="actions">
+        <button id="disconnect" class="danger ghost" type="button" hidden data-i18n="setup.disconnect">Disconnect Home Assistant</button>
+      </div>
     </section>
 
     <section id="picker" class="card" hidden>
@@ -76,7 +96,7 @@
 
       <div class="actions sticky">
         <button id="saveSelection" class="primary" data-i18n="picker.save">Save selection</button>
-        <button id="toPanel" class="ghost" type="button" data-i18n="picker.panel">Panel</button>
+        <button id="toPanel" class="ghost" type="button" data-i18n="nav.back">Back</button>
       </div>
     </section>
 
@@ -88,13 +108,106 @@
           <p id="panelSub" class="muted small"></p>
         </div>
         <div class="actions">
+          <button id="toEditor" class="ghost" type="button" data-i18n="panel.layout">Layout</button>
           <button id="toPicker" class="ghost" type="button" data-i18n="panel.entities">Entities</button>
+          <button id="toHotkeys" class="ghost" type="button" data-i18n="hotkeys.configure">Hotkeys</button>
           <button id="toSetup" class="ghost" type="button" data-i18n="panel.settings">Settings</button>
         </div>
       </div>
       <div id="tiles" class="tiles"></div>
     </section>
+
+    <section id="hotkeys" class="card" hidden>
+      <div class="row between">
+        <div>
+          <div class="kicker">Domus</div>
+          <h1 data-i18n="hotkeys.title">Hotkeys</h1>
+          <p class="muted small" data-i18n="hotkeys.subtitle">Bind keyboard keys to Home Assistant entities. Map controller buttons to these keys in Steam Input.</p>
+        </div>
+        <button id="hotkeysToSetup" class="ghost" type="button" data-i18n="panel.settings">Settings</button>
+      </div>
+
+      <div id="hotkeyStatus" class="hint"></div>
+      <div class="hint hotkey-limit">
+        <span data-i18n="hotkeys.limit">Controller buttons are not readable: Steam Input grabs the devices. These hotkeys work with a physical keyboard only.</span>
+        <a href="https://github.com/cchrkk/decky-domus/issues/2" target="_blank" rel="noopener" data-i18n="hotkeys.helpWanted">Help wanted: ideas for controller hotkeys</a>
+      </div>
+      <div id="lastKey" class="hint" hidden></div>
+      <p class="muted small hotkey-help" data-i18n="hotkeys.help"></p>
+      <div id="hotkeyList" class="hotkey-list"></div>
+
+      <div class="actions">
+        <button id="saveHotkeys" class="primary" type="button" data-i18n="hotkeys.save">Save hotkeys</button>
+        <button id="hotkeysToPanel" class="ghost" type="button" data-i18n="nav.back">Back</button>
+      </div>
+    </section>
+
+    <section id="editor" class="card" hidden>
+      <div class="row between">
+        <div>
+          <div class="kicker">Domus</div>
+          <h1 data-i18n="editor.title">Layout</h1>
+          <p class="muted small" data-i18n="editor.subtitle">Order the panel, add template cards, choose what appears first.</p>
+        </div>
+        <span id="itemCount" class="pill">0</span>
+      </div>
+
+      <div id="itemList" class="item-list"></div>
+
+      <div class="actions">
+        <button id="addEntities" class="primary" type="button" data-i18n="editor.addEntities">Add entities</button>
+        <button id="showTemplateForm" class="ghost" type="button" data-i18n="editor.addTemplate">Add template</button>
+        <button id="saveLayout" class="ghost" type="button" data-i18n="editor.save">Save layout</button>
+        <button id="editorToPanel" class="ghost" type="button" data-i18n="nav.back">Back</button>
+      </div>
+
+      <div id="templateForm" class="template-form" hidden>
+        <label class="field">
+          <span data-i18n="template.titleLabel">Title</span>
+          <input id="templateTitle" maxlength="80" />
+        </label>
+        <label class="field">
+          <span data-i18n="template.templateLabel">Template</span>
+          <textarea id="templateText" rows="4" spellcheck="false" placeholder="{{ states('sensor.temperature') }} °C"></textarea>
+        </label>
+        <div class="actions">
+          <button id="previewTemplate" class="ghost" type="button" data-i18n="template.preview">Preview</button>
+          <button id="addTemplate" class="primary" type="button" data-i18n="template.add">Add to panel</button>
+          <button id="cancelTemplate" class="ghost" type="button" data-i18n="editor.cancel" hidden>Cancel</button>
+        </div>
+        <div id="templatePreview" class="template-preview muted" data-i18n="template.previewEmpty">Preview appears here.</div>
+      </div>
+    </section>
   </main>
+
+  <div id="iconPicker" class="icon-picker" hidden>
+    <div class="icon-picker-card" role="dialog" aria-modal="true">
+      <div class="row between">
+        <h2 data-i18n="icons.title">Icon</h2>
+        <button id="closeIconPicker" class="icon-button" type="button" aria-label="Close">×</button>
+      </div>
+      <input id="iconSearch" class="search" type="search" data-i18n-placeholder="icons.search" placeholder="Search icons..." autocomplete="off" spellcheck="false" />
+      <div id="iconGrid" class="icon-grid"></div>
+    </div>
+  </div>
+
+  <div id="nameEditor" class="icon-picker" hidden>
+    <div class="icon-picker-card" role="dialog" aria-modal="true">
+      <div class="row between">
+        <h2 data-i18n="editor.editEntity">Edit entity</h2>
+        <button id="closeNameEditor" class="icon-button" type="button" aria-label="Close">×</button>
+      </div>
+      <label class="field">
+        <span data-i18n="editor.name">Display name</span>
+        <input id="itemName" maxlength="80" autocomplete="off" />
+      </label>
+      <p id="itemEntityId" class="muted small"></p>
+      <div class="actions">
+        <button id="saveItemName" class="primary" type="button" data-i18n="editor.saveChanges">Save changes</button>
+        <button id="cancelItemName" class="ghost" type="button" data-i18n="editor.cancel">Cancel</button>
+      </div>
+    </div>
+  </div>
 
   <div id="toast" class="toast" role="status" aria-live="polite" hidden></div>
   <script type="module" src="/app.js"></script>

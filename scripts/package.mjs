@@ -31,6 +31,7 @@ for (const file of ["plugin.json", "package.json", "main.py", "requirements.txt"
 archive.file(dist, { name: "dist/index.js" });
 archive.directory(path.join(root, "web"), "web");
 archive.file(path.join(root, "src", "locales.js"), { name: "src/locales.js" });
+archive.file(path.join(root, "src", "icons.js"), { name: "src/icons.js" });
 archive.file(path.join(root, "py_modules", "qrcodegen.py"), { name: "py_modules/qrcodegen.py" });
 archive.directory(path.join(root, "assets"), "assets");
 

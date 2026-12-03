@@ -49,6 +49,11 @@ back to the phone.
   `X-Frame-Options: DENY` and a restrictive Content Security Policy on the page.
 - Entity IDs and domains are validated against an allow-list before a service
   call.
+- The optional hotkey listener opens `/dev/input/event*` read-only, does not
+  grab the devices, and only acts on the key names configured in the Hotkeys
+  page. It works with a physical keyboard; controller buttons mapped in Steam
+  Input are grabbed by Steam and never reach `/dev/input`, so they cannot be
+  used. The listener has no extra privileges.
 
 ## Reporting
 

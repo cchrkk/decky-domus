@@ -19,7 +19,7 @@
 </p>
 
 <p align="center">
-  <img src="assets/screenshots/decky.png" alt="Domus panel inside the Decky Quick Access menu" width="55%">
+  <img src="assets/screenshots/decky.png" alt="Domus list inside the Decky Quick Access menu" width="55%">
 </p>
 
 <p align="center"><sub>Phone setup · phone panel · Decky Quick Access menu.</sub></p>
@@ -34,8 +34,12 @@ network; nothing leaves your LAN.
 | **Pairing** | QR pairing from the phone, no config file editing |
 | **Entities** | search and filter lights, switches, fans, helpers, covers, scenes, scripts, automations and buttons |
 | **Tap actions** | toggle, activate, run, enable/disable, press |
-| **Panel** | the selected entities appear as buttons in the Quick Access menu |
+| **Panel** | ordered entity buttons in the Quick Access menu, with a list or compact glance layout |
+| **Templates** | add read-only Home Assistant template cards above/below the buttons; Jinja is rendered by HA |
+| **Layout** | add, remove, reorder (drag or arrows) and size the buttons from Settings → Layout / Hotkeys |
+| **Icons** | pick any Material Design icon per item, or keep the domain default |
 | **Phone panel** | the same page works as a touch panel from the phone |
+| **Hotkeys** | 12 slots default to F1–F12; map any key to an entity and action, then bind it in Steam Input |
 | **Languages** | English, Italiano, Deutsch, Français, Español, Português (Brasil); the choice applies to the phone page and the Decky panel |
 | **Theme** | dark, soft blue, rounded cards, no gradients or glow |
 
@@ -69,8 +73,62 @@ and install it with Decky's zip installer, or extract it to
 3. Enter the Home Assistant URL (e.g. `http://homeassistant.local:8123`) and a
    long-lived token.
 4. Pick entities and save. They appear in the QAM; tap to toggle/run.
-5. Use **Show QR / pairing** to reopen the page later and change the selection.
-6. Change the language from the header or from **Settings → Language**.
+5. Open **Layout** to reorder items, add a template card, change an icon, or
+   change the button size.
+6. In **Settings**, choose the Deck view (List or Glance), language and button size.
+7. Open **Hotkeys** to bind F1–F12 (or another key) to an entity/action. In
+   Steam Input, map a controller button or combo to the same key.
+8. Use **Show QR / pairing** to reopen the page later and change the selection.
+
+## Hotkeys
+
+**Panel → Hotkeys** has 12 slots, defaulting to `F1`–`F12`. Each slot has an
+entity and an action (toggle, turn on, turn off, press). Any key name in the
+selector can be used.
+
+Hotkeys read a **physical keyboard** only. On SteamOS, Steam Input grabs the
+controller devices, so a controller button mapped to a key never reaches
+`/dev/input` and cannot be seen by a plugin. There is no udev or root workaround
+for that: the grab is exclusive at the kernel level.
+
+The Deck cannot intercept a controller button from a normal plugin, so keyboard
+hotkeys are the only supported path:
+
+1. On a keyboard, press the key you want to use.
+2. In Domus, set that same key and choose the entity/action.
+3. The backend listens on `/dev/input/event*` read-only and calls Home
+   Assistant when the key arrives.
+
+The listener rescans `/dev/input` every two seconds. The Hotkeys page shows the
+last key received; press the key and check that it appears there before blaming
+Home Assistant.
+
+> **Help wanted:** controller hotkeys are blocked by Steam Input's exclusive
+> grab on the controller devices. If you know a supported way to observe
+> controller buttons from a Decky plugin, comment on
+> [issue #2](https://github.com/cchrkk/decky-domus/issues/2).
+
+## Layout and icons
+
+**Layout** lists every item in panel order. Drag the `≡` handle (or use the
+arrows) to move it, tap the pencil to edit a template or rename an entity, and
+`×` to remove it. Tap the icon to open the icon picker: 111 Material Design
+icons bundled with the plugin, searchable by name. Without a choice, an item
+uses the icon for its entity domain (light, switch, scene...).
+
+<p align="center">
+  <img src="assets/screenshots/icons.jpg" alt="Domus icon picker on the phone" width="45%">
+</p>
+
+## Templates
+
+**Layout → Add template** creates a read-only info card. The template is Jinja
+sent to Home Assistant's `/api/template` endpoint and rendered there; it can
+read states and attributes, but it cannot call services. Use **Preview** to
+check it before adding. Template cards can be placed above or below entity
+buttons and reordered with the same layout controls. Tap the pencil in
+**Layout** to edit the title or template; tap the icon to give the card any
+Material Design icon.
 
 ## How this was built — vibecoded
 
@@ -81,9 +139,12 @@ name, theme and logos.
 What that means before you point it at your home:
 
 - **The parts claimed here were tried for real** — the phone page in a browser,
-  the setup flow, the entity picker, the panel toggles, the six languages, the
-  release workflow, and the plugin page inside the Decky Quick Access menu on a
-  real Steam Machine.
+  the setup flow, the entity picker, the ordered layout, template previews, the
+  six languages, the release workflow, the plugin page inside the Decky Quick
+  Access menu (list and glance) on a real Steam Machine, and the hotkey listener
+  starting with access to `/dev/input`. The final key-to-HA action has not been
+  fired against a real light from a controller mapping; test your own mapping
+  before relying on it.
 - **AI-written code has specific failure modes.** The first version imported a
   Python module from the wrong directory and the plugin silently failed to load;
   the first release workflow failed because `archiver` changed its ESM export.
@@ -101,7 +162,10 @@ network unencrypted. Do not expose port `8791` to the internet.
 
 The pairing key is a bearer secret: anyone who scans the QR can control the
 supported entities until the key is rotated (delete `state.json` and reload the
-plugin). Full details in [SECURITY.md](SECURITY.md).
+plugin). The hotkey listener reads `/dev/input/event*` without grabbing the
+devices; it only acts on the keys configured in the Hotkeys page and needs the
+Deck user to be in the `input` group (the default `deck` user is). Full details
+in [SECURITY.md](SECURITY.md).
 
 ## Build
 
@@ -112,7 +176,9 @@ npm run package
 ```
 
 `npm run build` writes `dist/index.js`; `npm run package` writes one ZIP to
-`release/` with the runtime files only.
+`release/` with the runtime files only. The icon table in `src/icons.js` is
+generated from `@mdi/js`: edit `scripts/build-icons.mjs` and run
+`node scripts/build-icons.mjs` to regenerate it.
 
 ## Releases
 
@@ -121,7 +187,7 @@ that version. The release workflow checks the pair, builds, packages exactly one
 ZIP and creates the GitHub release.
 
 ```sh
-npm version 0.2.1
+npm version 0.3.1
 git push origin main --follow-tags
 ```
 

@@ -1,4 +1,9 @@
-import { ButtonItem, PanelSection, PanelSectionRow } from "@decky/ui";
+import {
+  ButtonItem,
+  DialogButton,
+  PanelSection,
+  PanelSectionRow,
+} from "@decky/ui";
 import {
   callable,
   definePlugin,
@@ -7,6 +12,7 @@ import {
 } from "@decky/api";
 import { useCallback, useEffect, useState } from "react";
 import { DomusIcon } from "./DomusIcon";
+import { DOMAIN_ICON, MDI_ICONS } from "./icons.js";
 import { LOCALES as RAW_LOCALES } from "./locales.js";
 
 type Lang = "en" | "it" | "de" | "fr" | "es" | "pt-BR";
@@ -24,35 +30,75 @@ type Pairing = {
   lang: Lang;
 };
 
-type Tile = {
+type EntityItem = {
+  id: string;
+  type: "entity";
   entity_id: string;
   name: string;
   domain: string;
   state: string;
   unit?: string | null;
   available: boolean;
+  icon?: string;
 };
+
+type TemplateItem = {
+  id: string;
+  type: "template";
+  title: string;
+  text: string;
+  error?: string | null;
+  icon?: string;
+};
+
+type PanelItem = EntityItem | TemplateItem;
 
 type Snapshot = {
   pairing: Pairing;
-  tiles: Tile[];
+  items: PanelItem[];
+  settings?: {
+    tile_size?: string;
+    view?: string;
+  };
 };
 
 const getSnapshot = callable<[], Snapshot>("get_snapshot");
-const pressEntity = callable<[entity_id: string], Tile[]>("press_entity");
+const pressEntity = callable<[entity_id: string], PanelItem[]>("press_entity");
 
-const DOMAIN_CODES: Record<string, string> = {
-  light: "LT",
-  switch: "SW",
-  fan: "FN",
-  input_boolean: "HB",
-  cover: "CV",
-  scene: "SC",
-  script: "SR",
-  automation: "AU",
-  button: "BT",
-  input_button: "IB",
-};
+const DOMAIN_ICONS: Record<string, string> = DOMAIN_ICON;
+
+const ICONS: Record<string, string> = MDI_ICONS;
+
+function MdiIcon({
+  name,
+  size = 16,
+  opacity = 0.8,
+}: {
+  name?: string;
+  size?: number | string;
+  opacity?: number;
+}) {
+  const path = ICONS[name ?? ""] ?? ICONS["mdi:information-outline"];
+  if (!path) return null;
+  return (
+    <svg
+      viewBox="0 0 24 24"
+      width={size}
+      height={size}
+      fill="currentColor"
+      style={{ flex: "0 0 auto", opacity }}
+      aria-hidden="true"
+    >
+      <path d={path} />
+    </svg>
+  );
+}
+
+function itemIcon(item: PanelItem): string {
+  if (item.icon) return item.icon;
+  if (item.type === "entity") return DOMAIN_ICONS[item.domain] ?? "mdi:information-outline";
+  return "mdi:information-outline";
+}
 
 function tr(lang: Lang, key: string, vars?: Record<string, string | number>): string {
   let text = LOCALES[lang]?.[key] ?? LOCALES.en[key] ?? key;
@@ -68,7 +114,7 @@ function qrSrc(svg: string): string {
   return `data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}`;
 }
 
-function stateLabel(tile: Tile, lang: Lang): string {
+function stateLabel(tile: EntityItem, lang: Lang): string {
   if (!tile.available) return tr(lang, "state.unavailable");
   switch (tile.domain) {
     case "light":
@@ -159,76 +205,262 @@ function TilesView({
 }: {
   snapshot: Snapshot;
   busy: string | null;
-  onPress: (tile: Tile) => void;
+  onPress: (tile: EntityItem) => void;
   onShowPair: () => void;
 }) {
-  const { tiles, pairing } = snapshot;
+  const { items, pairing } = snapshot;
 
   return (
     <>
       <PanelSection title="Domus">
-        {tiles.length === 0 && (
+        {items.length === 0 && (
           <PanelSectionRow>
             <div style={{ fontSize: 12, opacity: 0.75, lineHeight: 1.4, padding: "2px 0 8px" }}>
               {tr(pairing.lang, "tiles.empty")}
             </div>
           </PanelSectionRow>
         )}
-        {tiles.map((tile) => (
-          <PanelSectionRow key={tile.entity_id}>
-            <ButtonItem
-              layout="below"
-              onClick={() => onPress(tile)}
-              disabled={busy !== null || !tile.available}
-            >
-              <div
-                style={{
-                  display: "flex",
-                  alignItems: "center",
-                  gap: 9,
-                  width: "100%",
-                  opacity: tile.available ? 1 : 0.5,
-                }}
+        {items.map((item) => {
+          if (item.type === "template") {
+            return (
+              <PanelSectionRow key={item.id}>
+                <div
+                  style={{
+                    padding: "7px 0 9px",
+                    borderBottom: "1px solid rgba(255,255,255,.08)",
+                  }}
+                >
+                  <div
+                    style={{
+                      display: "flex",
+                      alignItems: "center",
+                      gap: 5,
+                      fontSize: 10,
+                      letterSpacing: "0.07em",
+                      textTransform: "uppercase",
+                      opacity: 0.6,
+                      marginBottom: 3,
+                    }}
+                  >
+                    <MdiIcon name={itemIcon(item)} size={13} opacity={1} />
+                    {item.title || tr(pairing.lang, "editor.template")}
+                  </div>
+                  <div
+                    style={{
+                      fontSize: 13,
+                      lineHeight: 1.4,
+                      whiteSpace: "pre-wrap",
+                      overflowWrap: "anywhere",
+                      color: item.error ? "#ff9aa6" : undefined,
+                    }}
+                  >
+                    {item.error
+                      ? `${tr(pairing.lang, "template.previewError")}: ${item.error}`
+                      : item.text}
+                  </div>
+                </div>
+              </PanelSectionRow>
+            );
+          }
+          return (
+            <PanelSectionRow key={item.id}>
+              <ButtonItem
+                layout="below"
+                onClick={() => onPress(item)}
+                disabled={busy !== null || !item.available}
               >
-                <span
+                <div
                   style={{
-                    fontFamily: MONO,
-                    fontSize: 9,
-                    letterSpacing: "0.08em",
-                    color: "rgba(255,255,255,.55)",
-                    border: "1px solid rgba(255,255,255,.18)",
-                    borderRadius: 2,
-                    padding: "2px 4px",
+                    display: "flex",
+                    alignItems: "center",
+                    gap: 9,
+                    width: "100%",
+                    opacity: item.available ? 1 : 0.5,
                   }}
                 >
-                  {DOMAIN_CODES[tile.domain] ?? "··"}
-                </span>
-                <span
-                  style={{
-                    flex: 1,
-                    textAlign: "left",
-                    overflow: "hidden",
-                    textOverflow: "ellipsis",
-                    whiteSpace: "nowrap",
-                  }}
-                >
-                  {tile.name}
-                </span>
-                <span
-                  style={{
-                    fontFamily: MONO,
-                    fontSize: 9,
-                    letterSpacing: "0.06em",
-                    textTransform: "uppercase",
-                    opacity: 0.7,
-                  }}
-                >
-                  {busy === tile.entity_id ? "..." : stateLabel(tile, pairing.lang)}
-                </span>
-              </div>
-            </ButtonItem>
+                  <MdiIcon name={itemIcon(item)} size={16} />
+                  <span
+                    style={{
+                      flex: 1,
+                      textAlign: "left",
+                      overflow: "hidden",
+                      textOverflow: "ellipsis",
+                      whiteSpace: "nowrap",
+                    }}
+                  >
+                    {item.name}
+                  </span>
+                  <span
+                    style={{
+                      fontFamily: MONO,
+                      fontSize: 9,
+                      letterSpacing: "0.06em",
+                      textTransform: "uppercase",
+                      opacity: 0.7,
+                    }}
+                  >
+                    {busy === item.entity_id ? "..." : stateLabel(item, pairing.lang)}
+                  </span>
+                </div>
+              </ButtonItem>
+            </PanelSectionRow>
+          );
+        })}
+      </PanelSection>
+
+      <PanelSection>
+        <PanelSectionRow>
+          <ButtonItem layout="below" onClick={onShowPair}>
+            {tr(pairing.lang, "tiles.showPair")}
+          </ButtonItem>
+        </PanelSectionRow>
+      </PanelSection>
+    </>
+  );
+}
+
+function GlanceView({
+  snapshot,
+  busy,
+  onPress,
+  onShowPair,
+}: {
+  snapshot: Snapshot;
+  busy: string | null;
+  onPress: (tile: EntityItem) => void;
+  onShowPair: () => void;
+}) {
+  const { items, pairing } = snapshot;
+  const size = snapshot.settings?.tile_size ?? "normal";
+  const columns = size === "large" ? 1 : 2;
+  const scale = size === "large" ? 1.15 : size === "small" ? 0.9 : 1;
+  const minHeight = size === "large" ? "5.2em" : size === "small" ? "4em" : "4.5em";
+
+  return (
+    <>
+      <PanelSection title="Domus">
+        {items.length === 0 && (
+          <PanelSectionRow>
+            <div style={{ fontSize: 12, opacity: 0.75, lineHeight: 1.4, padding: "2px 0 8px" }}>
+              {tr(pairing.lang, "tiles.empty")}
+            </div>
           </PanelSectionRow>
-        ))}
+        )}
+        {items.length > 0 && (
+          <PanelSectionRow>
+            <div
+              style={{
+                display: "grid",
+                gridTemplateColumns: `repeat(${columns}, minmax(0, 1fr))`,
+                gap: 6,
+                width: "100%",
+              }}
+            >
+              {items.map((item) => {
+                if (item.type === "template") {
+                  return (
+                    <div
+                      key={item.id}
+                      style={{
+                        gridColumn: "1 / -1",
+                        minWidth: 0,
+                        padding: "7px 8px",
+                        borderBottom: "1px solid rgba(255,255,255,.08)",
+                      }}
+                    >
+                      <div
+                        style={{
+                          display: "flex",
+                          alignItems: "center",
+                          gap: 5,
+                          fontSize: 10,
+                          letterSpacing: "0.07em",
+                          textTransform: "uppercase",
+                          opacity: 0.6,
+                          marginBottom: 3,
+                        }}
+                      >
+                        <MdiIcon name={itemIcon(item)} size={13} opacity={1} />
+                        {item.title || tr(pairing.lang, "editor.template")}
+                      </div>
+                      <div
+                        style={{
+                          fontSize: 13,
+                          lineHeight: 1.4,
+                          whiteSpace: "pre-wrap",
+                          overflowWrap: "anywhere",
+                          color: item.error ? "#ff9aa6" : undefined,
+                        }}
+                      >
+                        {item.error
+                          ? `${tr(pairing.lang, "template.previewError")}: ${item.error}`
+                          : item.text}
+                      </div>
+                    </div>
+                  );
+                }
+                return (
+                  <DialogButton
+                    key={item.id}
+                    onClick={() => onPress(item)}
+                    disabled={busy !== null || !item.available}
+                    style={{
+                      fontSize: scale === 1 ? undefined : `${scale}em`,
+                      minHeight,
+                      minWidth: 0,
+                      width: "100%",
+                      maxWidth: "100%",
+                      boxSizing: "border-box",
+                      padding: "0.45em",
+                      display: "flex",
+                      flexDirection: "column",
+                      alignItems: "flex-start",
+                      justifyContent: "space-between",
+                      gap: "0.22em",
+                      textAlign: "left",
+                      opacity: item.available ? 1 : 0.5,
+                    }}
+                  >
+                    <span
+                      style={{
+                        display: "flex",
+                        alignItems: "center",
+                        gap: 5,
+                        opacity: 0.7,
+                      }}
+                    >
+                      <MdiIcon name={itemIcon(item)} size="1.15em" opacity={1} />
+                    </span>
+                    <span
+                      style={{
+                        fontSize: "1em",
+                        fontWeight: 600,
+                        lineHeight: 1.35,
+                        overflowWrap: "anywhere",
+                        maxWidth: "100%",
+                        display: "-webkit-box",
+                        WebkitBoxOrient: "vertical",
+                        WebkitLineClamp: 2,
+                        overflow: "hidden",
+                      }}
+                    >
+                      {item.name}
+                    </span>
+                    <span
+                      style={{
+                        fontSize: "0.72em",
+                        opacity: 0.7,
+                        marginTop: "auto",
+                      }}
+                    >
+                      {busy === item.entity_id ? "..." : stateLabel(item, pairing.lang)}
+                    </span>
+                  </DialogButton>
+                );
+              })}
+            </div>
+          </PanelSectionRow>
+        )}
       </PanelSection>
 
       <PanelSection>
@@ -271,12 +503,12 @@ function Content() {
     return () => window.clearInterval(timer);
   }, [visible, load]);
 
-  const onPress = async (tile: Tile) => {
+  const onPress = async (tile: EntityItem) => {
     if (busy !== null) return;
     setBusy(tile.entity_id);
     try {
-      const tiles = await pressEntity(tile.entity_id);
-      setSnapshot((previous) => (previous ? { ...previous, tiles } : previous));
+      const items = await pressEntity(tile.entity_id);
+      setSnapshot((previous) => (previous ? { ...previous, items } : previous));
     } catch (err) {
       toaster.toast({ title: "Domus", body: String(err) });
     } finally {
@@ -300,6 +532,17 @@ function Content() {
     return <PairView pairing={snapshot.pairing} onBack={() => setShowPair(false)} />;
   }
 
+  if (snapshot.settings?.view === "glance") {
+    return (
+      <GlanceView
+        snapshot={snapshot}
+        busy={busy}
+        onPress={onPress}
+        onShowPair={() => setShowPair(true)}
+      />
+    );
+  }
+
   return (
     <TilesView
       snapshot={snapshot}
@@ -321,4 +564,3 @@ export default definePlugin(() => {
     },
   };
 });
-
