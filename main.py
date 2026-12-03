@@ -28,9 +28,13 @@ from qrcodegen import QrCode
 PAIR_PORT = 8791
 PORT_TRIES = 15
 MAX_TILES = 60
+MAX_TEMPLATES = 20
+MAX_TEMPLATE_LEN = 2000
 REQUEST_TIMEOUT = 10
-VERSION = "0.2.2"
+VERSION = "0.3.0"
 SUPPORTED_LANGS = ("en", "it", "de", "fr", "es", "pt-BR")
+SUPPORTED_SIZES = ("small", "normal", "large")
+SUPPORTED_VIEWS = ("list", "glance")
 
 ALLOWED_DOMAINS = (
     "light",
@@ -157,6 +161,59 @@ def _entity_payload(item: dict[str, Any]) -> dict[str, Any]:
     }
 
 
+def _normalize_items(raw: Any) -> list[dict[str, Any]]:
+    """Validate a panel item list and give every item a stable id."""
+    if not isinstance(raw, list):
+        return []
+    result: list[dict[str, Any]] = []
+    seen_entities: set[str] = set()
+    seen_templates: set[str] = set()
+    template_count = 0
+
+    for entry in raw:
+        if not isinstance(entry, dict):
+            continue
+        kind = entry.get("type")
+        if kind == "entity":
+            entity_id = str(entry.get("entity_id") or "").strip()
+            domain = entity_id.split(".", 1)[0]
+            if not entity_id or domain not in ALLOWED_DOMAINS:
+                continue
+            if entity_id in seen_entities:
+                continue
+            seen_entities.add(entity_id)
+            result.append(
+                {
+                    "id": f"e:{entity_id}",
+                    "type": "entity",
+                    "entity_id": entity_id,
+                }
+            )
+        elif kind == "template":
+            if template_count >= MAX_TEMPLATES:
+                continue
+            template = str(entry.get("template") or "").strip()
+            if not template:
+                continue
+            template = template[:MAX_TEMPLATE_LEN]
+            ident = str(entry.get("id") or "")
+            if not ident.startswith("t:") or ident in seen_templates:
+                ident = f"t:{secrets.token_hex(6)}"
+            seen_templates.add(ident)
+            template_count += 1
+            result.append(
+                {
+                    "id": ident,
+                    "type": "template",
+                    "title": str(entry.get("title") or "").strip()[:80] or "Info",
+                    "template": template,
+                }
+            )
+        if len(result) >= MAX_TILES:
+            break
+    return result
+
+
 def _service_for(entity_id: str) -> tuple[str, str]:
     domain = entity_id.split(".", 1)[0]
     if domain in ("light", "switch", "fan", "input_boolean", "cover"):
@@ -191,13 +248,31 @@ class StateStore:
 
         data.setdefault("ha_url", "")
         data.setdefault("token", "")
-        data.setdefault("selected", [])
         data.setdefault("lang", "en")
         if data["lang"] not in SUPPORTED_LANGS:
             data["lang"] = "en"
+        data.setdefault("tile_size", "normal")
+        if data["tile_size"] not in SUPPORTED_SIZES:
+            data["tile_size"] = "normal"
+        data.setdefault("view", "list")
+        if data["view"] not in SUPPORTED_VIEWS:
+            data["view"] = "list"
         data.setdefault("pair_key", secrets.token_urlsafe(18))
-        if not isinstance(data["selected"], list):
-            data["selected"] = []
+
+        # Migrate the old flat entity list to ordered panel items.
+        if not isinstance(data.get("items"), list):
+            legacy = data.get("selected")
+            legacy_items: list[dict[str, Any]] = []
+            if isinstance(legacy, list):
+                legacy_items = [
+                    {"type": "entity", "entity_id": value}
+                    for value in legacy
+                    if isinstance(value, str)
+                ]
+            data["items"] = legacy_items
+        data["items"] = _normalize_items(data["items"])
+        data.pop("selected", None)
+
         self.data = data
         self.save()
 
@@ -228,8 +303,19 @@ class StateStore:
         return str(self.data["pair_key"])
 
     @property
-    def selected(self) -> list[str]:
-        return [e for e in self.data.get("selected", []) if isinstance(e, str)]
+    def items(self) -> list[dict[str, Any]]:
+        raw = self.data.get("items", [])
+        return raw if isinstance(raw, list) else []
+
+    @property
+    def tile_size(self) -> str:
+        value = str(self.data.get("tile_size", "normal"))
+        return value if value in SUPPORTED_SIZES else "normal"
+
+    @property
+    def view(self) -> str:
+        value = str(self.data.get("view", "list"))
+        return value if value in SUPPORTED_VIEWS else "list"
 
 
 class HomeAssistant:
@@ -243,6 +329,7 @@ class HomeAssistant:
         token: str,
         path: str,
         payload: dict[str, Any] | None = None,
+        parse_json: bool = True,
     ) -> Any:
         headers = {"Authorization": f"Bearer {token}"}
         timeout = aiohttp.ClientTimeout(total=REQUEST_TIMEOUT)
@@ -258,11 +345,15 @@ class HomeAssistant:
                 if response.status == 401:
                     raise HAError("Invalid or expired Home Assistant token", "ha_auth")
                 if response.status >= 400:
-                    raise HAError(
-                        f"Home Assistant returned HTTP {response.status}", "ha_status"
-                    )
+                    detail = " ".join(text.strip().split())[:200]
+                    message = f"Home Assistant returned HTTP {response.status}"
+                    if detail:
+                        message = f"{message}: {detail}"
+                    raise HAError(message, "ha_status")
                 if not text:
                     return None
+                if not parse_json:
+                    return text
                 try:
                     return json.loads(text)
                 except ValueError as exc:
@@ -286,6 +377,18 @@ class HomeAssistant:
         if not isinstance(data, list):
             raise HAError("Invalid entity list from Home Assistant", "ha_bad_response")
         return data
+
+    async def render_template(self, template: str) -> str:
+        store = self.plugin.store
+        text = await self._request(
+            "POST",
+            store.data["ha_url"],
+            store.data["token"],
+            "/api/template",
+            {"template": template},
+            parse_json=False,
+        )
+        return str(text or "").strip()[:4000]
 
     async def call_service(self, entity_id: str) -> None:
         store = self.plugin.store
@@ -368,22 +471,26 @@ class Plugin:
     async def get_snapshot(self) -> dict[str, Any]:
         return {
             "pairing": await self._pairing_payload(),
-            "tiles": await self._tiles(),
+            "items": await self._render_items(),
+            "settings": {
+                "tile_size": self.store.tile_size,
+                "view": self.store.view,
+            },
         }
 
     async def press_entity(self, entity_id: str) -> list[dict[str, Any]]:
         if entity_id.split(".", 1)[0] not in ALLOWED_DOMAINS:
             raise ValueError("Unsupported entity")
         await self.ha.call_service(entity_id)
-        return await self._tiles()
+        return await self._render_items()
 
     async def refresh(self) -> list[dict[str, Any]]:
-        return await self._tiles()
+        return await self._render_items()
 
     async def clear_config(self) -> dict[str, Any]:
         self.store.data["ha_url"] = ""
         self.store.data["token"] = ""
-        self.store.data["selected"] = []
+        self.store.data["items"] = []
         self.store.save()
         self._states_cache.clear()
         return await self._pairing_payload()
@@ -400,7 +507,7 @@ class Plugin:
             "url": url,
             "qr_svg": self._qr_cache[1],
             "configured": self.store.configured,
-            "selected": len(self.store.selected),
+            "selected": len(self.store.items),
             "port": self.port,
             "version": VERSION,
             "lang": str(self.store.data.get("lang", "en")),
@@ -417,21 +524,23 @@ class Plugin:
             if isinstance(item, dict) and isinstance(item.get("entity_id"), str)
         }
 
-    async def _tiles(self) -> list[dict[str, Any]]:
-        selected = self.store.selected
-        if not selected:
+    async def _render_items(self) -> list[dict[str, Any]]:
+        items = self.store.items
+        if not items:
             return []
         try:
             await self._fetch_states()
         except Exception as exc:
             decky.logger.warning("Domus: entity states not refreshed: %s", exc)
 
-        tiles: list[dict[str, Any]] = []
-        for entity_id in selected:
-            item = self._states_cache.get(entity_id)
-            if item is None:
-                tiles.append(
-                    {
+        rendered: list[dict[str, Any]] = []
+        templates: list[tuple[int, dict[str, Any]]] = []
+        for definition in items:
+            if definition.get("type") == "entity":
+                entity_id = str(definition.get("entity_id", ""))
+                item = self._states_cache.get(entity_id)
+                if item is None:
+                    payload = {
                         "entity_id": entity_id,
                         "name": entity_id.split(".", 1)[-1].replace("_", " "),
                         "domain": entity_id.split(".", 1)[0],
@@ -439,10 +548,39 @@ class Plugin:
                         "unit": None,
                         "available": False,
                     }
+                else:
+                    payload = _entity_payload(item)
+                payload.update(
+                    {"id": definition.get("id"), "type": "entity"}
                 )
-            else:
-                tiles.append(_entity_payload(item))
-        return tiles
+                rendered.append(payload)
+            elif definition.get("type") == "template":
+                index = len(rendered)
+                rendered.append(
+                    {
+                        "id": definition.get("id"),
+                        "type": "template",
+                        "title": definition.get("title", "Info"),
+                        "text": "",
+                        "error": None,
+                    }
+                )
+                templates.append((index, definition))
+
+        if templates:
+            results = await asyncio.gather(
+                *(
+                    self.ha.render_template(str(definition.get("template", "")))
+                    for _, definition in templates
+                ),
+                return_exceptions=True,
+            )
+            for (index, _), result in zip(templates, results):
+                if isinstance(result, Exception):
+                    rendered[index]["error"] = str(result)
+                else:
+                    rendered[index]["text"] = result
+        return rendered
 
     # -- HTTP server --------------------------------------------------------
 
@@ -458,6 +596,9 @@ class Plugin:
         app.router.add_get("/api/entities", self._handle_entities)
         app.router.add_get("/api/states", self._handle_states)
         app.router.add_post("/api/config", self._handle_config)
+        app.router.add_post("/api/items", self._handle_items)
+        app.router.add_post("/api/settings", self._handle_settings)
+        app.router.add_post("/api/template/preview", self._handle_template_preview)
         app.router.add_post("/api/selection", self._handle_selection)
         app.router.add_post("/api/press", self._handle_press)
         app.router.add_post("/api/disconnect", self._handle_disconnect)
@@ -529,7 +670,9 @@ class Plugin:
             {
                 "configured": self.store.configured,
                 "ha_url": self.store.data.get("ha_url", ""),
-                "selected": self.store.selected,
+                "items": self.store.items,
+                "tile_size": self.store.tile_size,
+                "view": self.store.view,
                 "max_tiles": MAX_TILES,
                 "version": VERSION,
                 "lang": str(self.store.data.get("lang", "en")),
@@ -570,7 +713,7 @@ class Plugin:
                 {"error": "Home Assistant is not connected", "code": "not_configured"},
                 status=409,
             )
-        return web.json_response({"tiles": await self._tiles()})
+        return web.json_response({"items": await self._render_items()})
 
     async def _handle_config(self, request: web.Request) -> web.StreamResponse:
         try:
@@ -606,7 +749,7 @@ class Plugin:
 
         old_url = str(self.store.data.get("ha_url") or "")
         if old_url and old_url != url:
-            self.store.data["selected"] = []
+            self.store.data["items"] = []
         self.store.data["ha_url"] = url
         self.store.data["token"] = token
         self.store.save()
@@ -624,6 +767,98 @@ class Plugin:
         except HAError:
             pass
         return web.json_response({"ok": True, "entity_count": count})
+
+    async def _handle_items(self, request: web.Request) -> web.StreamResponse:
+        try:
+            body = await request.json()
+        except Exception:
+            return web.json_response(
+                {"error": "Invalid request", "code": "invalid_request"}, status=400
+            )
+        raw = body.get("items") if isinstance(body, dict) else None
+        if not isinstance(raw, list):
+            return web.json_response(
+                {"error": "Invalid item list", "code": "invalid_items"}, status=400
+            )
+        if len(raw) > MAX_TILES:
+            return web.json_response(
+                {"error": f"At most {MAX_TILES} items", "code": "too_many"},
+                status=400,
+            )
+        items = _normalize_items(raw)
+        self.store.data["items"] = items
+        self.store.save()
+        return web.json_response({"ok": True, "items": items})
+
+    async def _handle_settings(self, request: web.Request) -> web.StreamResponse:
+        try:
+            body = await request.json()
+        except Exception:
+            return web.json_response(
+                {"error": "Invalid request", "code": "invalid_request"}, status=400
+            )
+        if not isinstance(body, dict):
+            return web.json_response(
+                {"error": "Invalid request", "code": "invalid_request"}, status=400
+            )
+        changed = False
+        if "tile_size" in body:
+            size = str(body.get("tile_size") or "")
+            if size not in SUPPORTED_SIZES:
+                return web.json_response(
+                    {"error": "Unsupported size", "code": "invalid_size"}, status=400
+                )
+            self.store.data["tile_size"] = size
+            changed = True
+        if "view" in body:
+            view = str(body.get("view") or "")
+            if view not in SUPPORTED_VIEWS:
+                return web.json_response(
+                    {"error": "Unsupported view", "code": "invalid_view"}, status=400
+                )
+            self.store.data["view"] = view
+            changed = True
+        if not changed:
+            return web.json_response(
+                {"error": "Nothing to update", "code": "invalid_request"}, status=400
+            )
+        self.store.save()
+        return web.json_response(
+            {
+                "ok": True,
+                "tile_size": self.store.tile_size,
+                "view": self.store.view,
+            }
+        )
+
+    async def _handle_template_preview(self, request: web.Request) -> web.StreamResponse:
+        if not self.store.configured:
+            return web.json_response(
+                {"error": "Home Assistant is not connected", "code": "not_configured"},
+                status=409,
+            )
+        try:
+            body = await request.json()
+        except Exception:
+            return web.json_response(
+                {"error": "Invalid request", "code": "invalid_request"}, status=400
+            )
+        template = str(body.get("template") or "").strip() if isinstance(body, dict) else ""
+        if not template:
+            return web.json_response(
+                {"error": "Template is required", "code": "missing_template"},
+                status=400,
+            )
+        if len(template) > MAX_TEMPLATE_LEN:
+            return web.json_response(
+                {"error": "Template is too long", "code": "template_too_long"},
+                status=400,
+            )
+        try:
+            text = await self.ha.render_template(template)
+        except HAError as exc:
+            return web.json_response({"error": str(exc), "code": exc.code}, status=502)
+        return web.json_response({"ok": True, "text": text})
 
     async def _handle_selection(self, request: web.Request) -> web.StreamResponse:
         try:
@@ -652,9 +887,24 @@ class Plugin:
                 status=400,
             )
 
-        self.store.data["selected"] = selected
+        templates = [
+            item
+            for item in self.store.items
+            if item.get("type") == "template"
+        ]
+        items = _normalize_items(
+            [{"type": "entity", "entity_id": entity_id} for entity_id in selected]
+            + templates
+        )
+        self.store.data["items"] = items
         self.store.save()
-        return web.json_response({"ok": True, "selected": selected})
+        return web.json_response(
+            {
+                "ok": True,
+                "selected": selected,
+                "items": items,
+            }
+        )
 
     async def _handle_press(self, request: web.Request) -> web.StreamResponse:
         try:
@@ -676,7 +926,7 @@ class Plugin:
             return web.json_response(
                 {"error": str(exc), "code": "unsupported_domain"}, status=400
             )
-        return web.json_response({"ok": True, "tiles": await self._tiles()})
+        return web.json_response({"ok": True, "items": await self._render_items()})
 
     async def _handle_lang(self, request: web.Request) -> web.StreamResponse:
         try:
@@ -697,7 +947,7 @@ class Plugin:
     async def _handle_disconnect(self, request: web.Request) -> web.StreamResponse:
         self.store.data["ha_url"] = ""
         self.store.data["token"] = ""
-        self.store.data["selected"] = []
+        self.store.data["items"] = []
         self.store.save()
         self._states_cache.clear()
         return web.json_response({"ok": True})

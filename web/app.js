@@ -46,7 +46,11 @@ import { LANGUAGES, LOCALES } from "./locales.js";
     entities: [],
     selected: new Set(),
     filter: "all",
+    items: [],
     tiles: [],
+    tileSize: "normal",
+    view: "list",
+    pickerReturn: "panel",
     configured: false,
     max: 60,
     polling: null,
@@ -107,7 +111,7 @@ import { LANGUAGES, LOCALES } from "./locales.js";
   }
 
   function show(section) {
-    ["noKey", "setup", "picker", "panel"].forEach((id) => {
+    ["noKey", "setup", "picker", "panel", "editor"].forEach((id) => {
       $(id).hidden = id !== section;
     });
     window.scrollTo({ top: 0, behavior: "instant" });
@@ -296,6 +300,7 @@ import { LANGUAGES, LOCALES } from "./locales.js";
   function renderTiles() {
     const wrap = $("tiles");
     wrap.textContent = "";
+    wrap.dataset.size = state.tileSize;
 
     if (!state.tiles.length) {
       const empty = document.createElement("div");
@@ -306,7 +311,7 @@ import { LANGUAGES, LOCALES } from "./locales.js";
       button.type = "button";
       button.className = "primary";
       button.textContent = t("panel.choose");
-      button.addEventListener("click", openPicker);
+      button.addEventListener("click", () => openEditor());
       empty.append(text, button);
       wrap.appendChild(empty);
       $("panelSub").textContent = "";
@@ -314,6 +319,23 @@ import { LANGUAGES, LOCALES } from "./locales.js";
     }
 
     for (const tile of state.tiles) {
+      if (tile.type === "template") {
+        const card = document.createElement("div");
+        card.className = "info-card";
+        if (tile.error) card.classList.add("info-error");
+        const title = document.createElement("div");
+        title.className = "info-title";
+        title.textContent = tile.title || t("editor.template");
+        const body = document.createElement("div");
+        body.className = "info-text";
+        body.textContent = tile.error
+          ? `${t("template.previewError")}: ${tile.error}`
+          : tile.text || "";
+        card.append(title, body);
+        wrap.appendChild(card);
+        continue;
+      }
+
       const button = document.createElement("button");
       button.type = "button";
       button.className = "tile";
@@ -357,7 +379,7 @@ import { LANGUAGES, LOCALES } from "./locales.js";
         method: "POST",
         body: { entity_id: tile.entity_id },
       });
-      state.tiles = result.tiles || state.tiles;
+      state.tiles = result.items || state.tiles;
       renderTiles();
       setConn("ok");
     } catch (error) {
@@ -371,7 +393,7 @@ import { LANGUAGES, LOCALES } from "./locales.js";
   async function refreshStates(showErrors) {
     try {
       const data = await api("/api/states");
-      state.tiles = data.tiles || [];
+      state.tiles = data.items || [];
       renderTiles();
       setConn("ok");
     } catch (error) {
@@ -401,6 +423,7 @@ import { LANGUAGES, LOCALES } from "./locales.js";
       show("setup");
       return;
     }
+    await refreshStatus();
     show("panel");
     await refreshStates(true);
     startPolling();
@@ -415,7 +438,8 @@ import { LANGUAGES, LOCALES } from "./locales.js";
     updateCount();
   }
 
-  async function openPicker() {
+  async function openPicker(source = "panel") {
+    state.pickerReturn = source;
     stopPolling();
     try {
       await loadEntities();
@@ -427,12 +451,228 @@ import { LANGUAGES, LOCALES } from "./locales.js";
     }
   }
 
+  function entityLabel(entityId) {
+    const raw = String(entityId || "");
+    const entity = state.entities.find((entry) => entry.entity_id === raw);
+    if (entity) return entity.name;
+    const parts = raw.split(".");
+    const name = parts.length > 1 ? parts.pop() : raw;
+    return name.split("_").join(" ");
+  }
+
+  function renderItemsEditor() {
+    const wrap = $("itemList");
+    if (!wrap) return;
+    wrap.textContent = "";
+    $("itemCount").textContent = `${state.items.length}/${state.max}`;
+
+    if (!state.items.length) {
+      const empty = document.createElement("p");
+      empty.className = "empty-inline";
+      empty.textContent = t("editor.empty");
+      wrap.appendChild(empty);
+      return;
+    }
+
+    state.items.forEach((item, index) => {
+      const row = document.createElement("div");
+      row.className = "item-row";
+      row.dataset.index = index;
+      row.draggable = true;
+
+      const handle = document.createElement("span");
+      handle.className = "item-handle";
+      handle.textContent = "≡";
+      handle.title = t("editor.title");
+
+      const body = document.createElement("div");
+      body.className = "item-body";
+      const code = document.createElement("span");
+      code.className = "tile-code";
+      const name = document.createElement("span");
+      name.className = "item-name";
+      const meta = document.createElement("span");
+      meta.className = "item-meta";
+
+      if (item.type === "template") {
+        code.textContent = "TX";
+        name.textContent = item.title || t("editor.template");
+        meta.textContent = String(item.template || "").slice(0, 120);
+      } else {
+        const entityId = String(item.entity_id || "");
+        code.textContent = DOMAIN_CODES[entityId.split(".", 1)[0]] || "EN";
+        name.textContent = entityLabel(entityId);
+        meta.textContent = entityId;
+      }
+      body.append(code, name, meta);
+
+      const actions = document.createElement("span");
+      actions.className = "item-actions";
+      const up = document.createElement("button");
+      up.type = "button";
+      up.className = "icon-button";
+      up.textContent = "↑";
+      up.title = t("editor.up");
+      up.disabled = index === 0;
+      up.addEventListener("click", () => moveItem(index, -1));
+      const down = document.createElement("button");
+      down.type = "button";
+      down.className = "icon-button";
+      down.textContent = "↓";
+      down.title = t("editor.down");
+      down.disabled = index === state.items.length - 1;
+      down.addEventListener("click", () => moveItem(index, 1));
+      const remove = document.createElement("button");
+      remove.type = "button";
+      remove.className = "icon-button danger-icon";
+      remove.textContent = "×";
+      remove.title = t("editor.remove");
+      remove.addEventListener("click", () => removeItem(index));
+      actions.append(up, down, remove);
+
+      row.addEventListener("dragstart", (event) => {
+        row.classList.add("dragging");
+        event.dataTransfer.effectAllowed = "move";
+        event.dataTransfer.setData("text/plain", String(index));
+      });
+      row.addEventListener("dragend", () => row.classList.remove("dragging"));
+      row.addEventListener("dragover", (event) => {
+        event.preventDefault();
+        row.classList.add("drag-over");
+      });
+      row.addEventListener("dragleave", () => row.classList.remove("drag-over"));
+      row.addEventListener("drop", (event) => {
+        event.preventDefault();
+        row.classList.remove("drag-over");
+        const from = Number(event.dataTransfer.getData("text/plain"));
+        if (Number.isInteger(from) && from !== index) {
+          const [moved] = state.items.splice(from, 1);
+          state.items.splice(index, 0, moved);
+          renderItemsEditor();
+          void saveLayout(true);
+        }
+      });
+
+      row.append(handle, body, actions);
+      wrap.appendChild(row);
+    });
+  }
+
+  function moveItem(index, delta) {
+    const target = index + delta;
+    if (target < 0 || target >= state.items.length) return;
+    const [moved] = state.items.splice(index, 1);
+    state.items.splice(target, 0, moved);
+    renderItemsEditor();
+    void saveLayout(true);
+  }
+
+  function removeItem(index) {
+    state.items.splice(index, 1);
+    renderItemsEditor();
+    void saveLayout(true);
+  }
+
+  async function saveLayout(silent = false) {
+    try {
+      const data = await api("/api/items", {
+        method: "POST",
+        body: { items: state.items },
+      });
+      state.items = data.items || state.items;
+      await refreshStatus();
+      renderItemsEditor();
+      if (!silent) toast(t("editor.saved"));
+    } catch (error) {
+      banner(error.message);
+    }
+  }
+
+  async function openEditor() {
+    if (!state.configured) {
+      show("setup");
+      return;
+    }
+    stopPolling();
+    try {
+      await refreshStatus();
+      if (!state.entities.length) await loadEntities();
+      show("editor");
+      renderItemsEditor();
+    } catch (error) {
+      setConn("err");
+      banner(error.message);
+    }
+  }
+
+  async function previewTemplate() {
+    const template = $("templateText").value.trim();
+    if (!template) {
+      banner(t("template.required"));
+      return;
+    }
+    const output = $("templatePreview");
+    output.classList.remove("info-error");
+    output.textContent = "…";
+    try {
+      const data = await api("/api/template/preview", {
+        method: "POST",
+        body: { template },
+      });
+      output.textContent = data.text || t("template.previewEmpty");
+    } catch (error) {
+      output.classList.add("info-error");
+      output.textContent = `${t("template.previewError")}: ${error.message}`;
+    }
+  }
+
+  async function addTemplate() {
+    const title = $("templateTitle").value.trim();
+    const template = $("templateText").value.trim();
+    if (!template) {
+      banner(t("template.required"));
+      return;
+    }
+    state.items.push({ type: "template", title, template });
+    $("templateTitle").value = "";
+    $("templateText").value = "";
+    $("templatePreview").textContent = t("template.previewEmpty");
+    $("templateForm").hidden = true;
+    await saveLayout(true);
+    toast(t("template.added"));
+  }
+
+  async function applySetting(payload) {
+    try {
+      const data = await api("/api/settings", { method: "POST", body: payload });
+      state.tileSize = data.tile_size || state.tileSize;
+      state.view = data.view || state.view;
+      $("tileSize").value = state.tileSize;
+      $("viewMode").value = state.view;
+      renderTiles();
+      toast(t("size.saved"));
+    } catch (error) {
+      banner(error.message);
+      $("tileSize").value = state.tileSize;
+      $("viewMode").value = state.view;
+    }
+  }
+
   async function refreshStatus() {
     const status = await api("/api/status");
     state.configured = Boolean(status.configured);
     state.max = status.max_tiles || state.max;
-    state.selected = new Set(status.selected || []);
+    state.items = status.items || [];
+    state.selected = new Set(
+      state.items
+        .filter((item) => item.type === "entity")
+        .map((item) => item.entity_id),
+    );
+    state.tileSize = status.tile_size || "normal";
+    state.view = status.view || "list";
     $("haUrl").value = status.ha_url || "";
+    $("tileSize").value = state.tileSize;
+    $("viewMode").value = state.view;
     $("disconnect").hidden = !state.configured;
     if (status.lang && LOCALES[status.lang] && status.lang !== state.lang) {
       setLanguage(status.lang, false);
@@ -462,12 +702,15 @@ import { LANGUAGES, LOCALES } from "./locales.js";
     $("langBtn").textContent = state.lang === "pt-BR" ? "PT" : state.lang.toUpperCase();
     $("langBtn").title = current ? current.name : t("setup.languageLabel");
 
+    if ($("tileSize")) $("tileSize").value = state.tileSize;
+    if ($("viewMode")) $("viewMode").value = state.view;
     setConn(state.conn.mode, state.conn.key);
     updateTokenPlaceholder();
     updateCount();
     renderChips();
     renderEntities();
     renderTiles();
+    renderItemsEditor();
   }
 
   async function applyLanguage(lang) {
@@ -549,7 +792,7 @@ import { LANGUAGES, LOCALES } from "./locales.js";
       await refreshStatus();
       setConn("ok");
       toast(t("setup.connected", { count: result.entity_count }));
-      await openPicker();
+      await openPicker("panel");
     } catch (error) {
       setConn("err");
       banner(error.message);
@@ -574,6 +817,7 @@ import { LANGUAGES, LOCALES } from "./locales.js";
       await api("/api/disconnect", { method: "POST" });
       state.configured = false;
       state.selected = new Set();
+      state.items = [];
       state.tiles = [];
       await refreshStatus();
       stopPolling();
@@ -588,19 +832,54 @@ import { LANGUAGES, LOCALES } from "./locales.js";
 
   $("saveSelection").addEventListener("click", async () => {
     try {
-      await api("/api/selection", {
-        method: "POST",
-        body: { entities: Array.from(state.selected) },
-      });
+      const knownEntities = new Set(
+        state.items
+          .filter((item) => item.type === "entity")
+          .map((item) => item.entity_id),
+      );
+      const items = [];
+      for (const item of state.items) {
+        if (item.type === "template") {
+          items.push(item);
+        } else if (state.selected.has(item.entity_id)) {
+          items.push(item);
+        }
+      }
+      for (const entityId of state.selected) {
+        if (!knownEntities.has(entityId)) {
+          items.push({ type: "entity", entity_id: entityId });
+        }
+      }
+      await api("/api/items", { method: "POST", body: { items } });
       toast(t("picker.saved"));
-      await openPanel();
+      if (state.pickerReturn === "editor") {
+        await openEditor();
+      } else {
+        await openPanel();
+      }
     } catch (error) {
       banner(error.message);
     }
   });
 
   $("toPanel").addEventListener("click", openPanel);
-  $("toPicker").addEventListener("click", openPicker);
+  $("toPicker").addEventListener("click", () => openPicker("panel"));
+  $("toEditor").addEventListener("click", openEditor);
+  $("addEntities").addEventListener("click", () => openPicker("editor"));
+  $("editorToPanel").addEventListener("click", openPanel);
+  $("saveLayout").addEventListener("click", () => void saveLayout(false));
+  $("showTemplateForm").addEventListener("click", () => {
+    $("templateForm").hidden = !$("templateForm").hidden;
+    if (!$("templateForm").hidden) $("templateTitle").focus();
+  });
+  $("previewTemplate").addEventListener("click", () => void previewTemplate());
+  $("addTemplate").addEventListener("click", () => void addTemplate());
+  $("tileSize").addEventListener("change", () => {
+    void applySetting({ tile_size: $("tileSize").value });
+  });
+  $("viewMode").addEventListener("change", () => {
+    void applySetting({ view: $("viewMode").value });
+  });
   $("toSetup").addEventListener("click", () => {
     stopPolling();
     show("setup");

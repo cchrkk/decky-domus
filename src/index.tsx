@@ -24,7 +24,9 @@ type Pairing = {
   lang: Lang;
 };
 
-type Tile = {
+type EntityItem = {
+  id: string;
+  type: "entity";
   entity_id: string;
   name: string;
   domain: string;
@@ -33,13 +35,27 @@ type Tile = {
   available: boolean;
 };
 
+type TemplateItem = {
+  id: string;
+  type: "template";
+  title: string;
+  text: string;
+  error?: string | null;
+};
+
+type PanelItem = EntityItem | TemplateItem;
+
 type Snapshot = {
   pairing: Pairing;
-  tiles: Tile[];
+  items: PanelItem[];
+  settings?: {
+    tile_size?: string;
+    view?: string;
+  };
 };
 
 const getSnapshot = callable<[], Snapshot>("get_snapshot");
-const pressEntity = callable<[entity_id: string], Tile[]>("press_entity");
+const pressEntity = callable<[entity_id: string], PanelItem[]>("press_entity");
 
 const DOMAIN_CODES: Record<string, string> = {
   light: "LT",
@@ -68,7 +84,7 @@ function qrSrc(svg: string): string {
   return `data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}`;
 }
 
-function stateLabel(tile: Tile, lang: Lang): string {
+function stateLabel(tile: EntityItem, lang: Lang): string {
   if (!tile.available) return tr(lang, "state.unavailable");
   switch (tile.domain) {
     case "light":
@@ -159,76 +175,115 @@ function TilesView({
 }: {
   snapshot: Snapshot;
   busy: string | null;
-  onPress: (tile: Tile) => void;
+  onPress: (tile: EntityItem) => void;
   onShowPair: () => void;
 }) {
-  const { tiles, pairing } = snapshot;
+  const { items, pairing } = snapshot;
 
   return (
     <>
       <PanelSection title="Domus">
-        {tiles.length === 0 && (
+        {items.length === 0 && (
           <PanelSectionRow>
             <div style={{ fontSize: 12, opacity: 0.75, lineHeight: 1.4, padding: "2px 0 8px" }}>
               {tr(pairing.lang, "tiles.empty")}
             </div>
           </PanelSectionRow>
         )}
-        {tiles.map((tile) => (
-          <PanelSectionRow key={tile.entity_id}>
-            <ButtonItem
-              layout="below"
-              onClick={() => onPress(tile)}
-              disabled={busy !== null || !tile.available}
-            >
-              <div
-                style={{
-                  display: "flex",
-                  alignItems: "center",
-                  gap: 9,
-                  width: "100%",
-                  opacity: tile.available ? 1 : 0.5,
-                }}
+        {items.map((item) => {
+          if (item.type === "template") {
+            return (
+              <PanelSectionRow key={item.id}>
+                <div
+                  style={{
+                    padding: "7px 0 9px",
+                    borderBottom: "1px solid rgba(255,255,255,.08)",
+                  }}
+                >
+                  <div
+                    style={{
+                      fontSize: 10,
+                      letterSpacing: "0.07em",
+                      textTransform: "uppercase",
+                      opacity: 0.6,
+                      marginBottom: 3,
+                    }}
+                  >
+                    {item.title || tr(pairing.lang, "editor.template")}
+                  </div>
+                  <div
+                    style={{
+                      fontSize: 13,
+                      lineHeight: 1.4,
+                      whiteSpace: "pre-wrap",
+                      overflowWrap: "anywhere",
+                      color: item.error ? "#ff9aa6" : undefined,
+                    }}
+                  >
+                    {item.error
+                      ? `${tr(pairing.lang, "template.previewError")}: ${item.error}`
+                      : item.text}
+                  </div>
+                </div>
+              </PanelSectionRow>
+            );
+          }
+          return (
+            <PanelSectionRow key={item.id}>
+              <ButtonItem
+                layout="below"
+                onClick={() => onPress(item)}
+                disabled={busy !== null || !item.available}
               >
-                <span
+                <div
                   style={{
-                    fontFamily: MONO,
-                    fontSize: 9,
-                    letterSpacing: "0.08em",
-                    color: "rgba(255,255,255,.55)",
-                    border: "1px solid rgba(255,255,255,.18)",
-                    borderRadius: 2,
-                    padding: "2px 4px",
+                    display: "flex",
+                    alignItems: "center",
+                    gap: 9,
+                    width: "100%",
+                    opacity: item.available ? 1 : 0.5,
                   }}
                 >
-                  {DOMAIN_CODES[tile.domain] ?? "··"}
-                </span>
-                <span
-                  style={{
-                    flex: 1,
-                    textAlign: "left",
-                    overflow: "hidden",
-                    textOverflow: "ellipsis",
-                    whiteSpace: "nowrap",
-                  }}
-                >
-                  {tile.name}
-                </span>
-                <span
-                  style={{
-                    fontFamily: MONO,
-                    fontSize: 9,
-                    letterSpacing: "0.06em",
-                    textTransform: "uppercase",
-                    opacity: 0.7,
-                  }}
-                >
-                  {busy === tile.entity_id ? "..." : stateLabel(tile, pairing.lang)}
-                </span>
-              </div>
-            </ButtonItem>
-          </PanelSectionRow>
-        ))}
+                  <span
+                    style={{
+                      fontFamily: MONO,
+                      fontSize: 9,
+                      letterSpacing: "0.08em",
+                      color: "rgba(255,255,255,.55)",
+                      border: "1px solid rgba(255,255,255,.18)",
+                      borderRadius: 2,
+                      padding: "2px 4px",
+                    }}
+                  >
+                    {DOMAIN_CODES[item.domain] ?? "··"}
+                  </span>
+                  <span
+                    style={{
+                      flex: 1,
+                      textAlign: "left",
+                      overflow: "hidden",
+                      textOverflow: "ellipsis",
+                      whiteSpace: "nowrap",
+                    }}
+                  >
+                    {item.name}
+                  </span>
+                  <span
+                    style={{
+                      fontFamily: MONO,
+                      fontSize: 9,
+                      letterSpacing: "0.06em",
+                      textTransform: "uppercase",
+                      opacity: 0.7,
+                    }}
+                  >
+                    {busy === item.entity_id ? "..." : stateLabel(item, pairing.lang)}
+                  </span>
+                </div>
+              </ButtonItem>
+            </PanelSectionRow>
+          );
+        })}
       </PanelSection>
 
       <PanelSection>
@@ -271,12 +326,12 @@ function Content() {
     return () => window.clearInterval(timer);
   }, [visible, load]);
 
-  const onPress = async (tile: Tile) => {
+  const onPress = async (tile: EntityItem) => {
     if (busy !== null) return;
     setBusy(tile.entity_id);
     try {
-      const tiles = await pressEntity(tile.entity_id);
-      setSnapshot((previous) => (previous ? { ...previous, tiles } : previous));
+      const items = await pressEntity(tile.entity_id);
+      setSnapshot((previous) => (previous ? { ...previous, items } : previous));
     } catch (err) {
       toaster.toast({ title: "Domus", body: String(err) });
     } finally {
@@ -321,4 +376,3 @@ export default definePlugin(() => {
     },
   };
 });
-

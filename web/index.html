@@ -40,6 +40,23 @@
       </label>
 
       <label class="field">
+        <span data-i18n="size.label">Button size</span>
+        <select id="tileSize" class="select">
+          <option value="small" data-i18n="size.small">Small</option>
+          <option value="normal" data-i18n="size.normal">Medium</option>
+          <option value="large" data-i18n="size.large">Large</option>
+        </select>
+      </label>
+
+      <label class="field">
+        <span data-i18n="view.label">Deck view</span>
+        <select id="viewMode" class="select">
+          <option value="list" data-i18n="view.list">List</option>
+          <option value="glance" data-i18n="view.glance">Glance</option>
+        </select>
+      </label>
+
+      <label class="field">
         <span data-i18n="setup.urlLabel">Home Assistant URL</span>
         <input id="haUrl" inputmode="url" autocomplete="url" spellcheck="false" placeholder="http://homeassistant.local:8123" />
       </label>
@@ -88,11 +105,48 @@
           <p id="panelSub" class="muted small"></p>
         </div>
         <div class="actions">
+          <button id="toEditor" class="ghost" type="button" data-i18n="panel.layout">Layout</button>
           <button id="toPicker" class="ghost" type="button" data-i18n="panel.entities">Entities</button>
           <button id="toSetup" class="ghost" type="button" data-i18n="panel.settings">Settings</button>
         </div>
       </div>
       <div id="tiles" class="tiles"></div>
+    </section>
+
+    <section id="editor" class="card" hidden>
+      <div class="row between">
+        <div>
+          <div class="kicker">Domus</div>
+          <h1 data-i18n="editor.title">Layout</h1>
+          <p class="muted small" data-i18n="editor.subtitle">Order the panel, add template cards, choose what appears first.</p>
+        </div>
+        <span id="itemCount" class="pill">0</span>
+      </div>
+
+      <div id="itemList" class="item-list"></div>
+
+      <div class="actions">
+        <button id="addEntities" class="primary" type="button" data-i18n="editor.addEntities">Add entities</button>
+        <button id="showTemplateForm" class="ghost" type="button" data-i18n="editor.addTemplate">Add template</button>
+        <button id="saveLayout" class="ghost" type="button" data-i18n="editor.save">Save layout</button>
+        <button id="editorToPanel" class="ghost" type="button" data-i18n="picker.panel">Panel</button>
+      </div>
+
+      <div id="templateForm" class="template-form" hidden>
+        <label class="field">
+          <span data-i18n="template.titleLabel">Title</span>
+          <input id="templateTitle" maxlength="80" />
+        </label>
+        <label class="field">
+          <span data-i18n="template.templateLabel">Template</span>
+          <textarea id="templateText" rows="4" placeholder="{{ states('sensor.temperature') }} °C"></textarea>
+        </label>
+        <div class="actions">
+          <button id="previewTemplate" class="ghost" type="button" data-i18n="template.preview">Preview</button>
+          <button id="addTemplate" class="primary" type="button" data-i18n="template.add">Add to panel</button>
+        </div>
+        <div id="templatePreview" class="template-preview muted" data-i18n="template.previewEmpty">Preview appears here.</div>
+      </div>
     </section>
   </main>
 
