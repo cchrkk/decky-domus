@@ -11,10 +11,15 @@ API and never sent to the phone.
 from __future__ import annotations
 
 import asyncio
+import glob
 import json
 import os
 import secrets
+import select
 import socket
+import struct
+import threading
+import time
 from pathlib import Path
 from typing import Any
 from urllib.parse import urlparse
@@ -35,6 +40,45 @@ VERSION = "0.3.0"
 SUPPORTED_LANGS = ("en", "it", "de", "fr", "es", "pt-BR")
 SUPPORTED_SIZES = ("small", "normal", "large")
 SUPPORTED_VIEWS = ("list", "glance")
+HOTKEY_ACTIONS = ("toggle", "on", "off", "press")
+
+HOTKEY_CODES: dict[str, int] = {}
+for _i in range(1, 11):
+    HOTKEY_CODES[f"F{_i}"] = 58 + _i
+HOTKEY_CODES.update({"F11": 87, "F12": 88})
+for _i in range(13, 25):
+    HOTKEY_CODES[f"F{_i}"] = 170 + _i
+for _i, _letter in enumerate("ABCDEFGHIJKLMNOPQRSTUVWXYZ"):
+    HOTKEY_CODES[_letter] = (30, 48, 46, 32, 18, 33, 34, 35, 23, 36, 37, 38, 50, 49, 24, 25, 16, 19, 31, 20, 22, 47, 17, 45, 21, 44)[_i]
+for _i, _digit in enumerate("1234567890"):
+    HOTKEY_CODES[_digit] = (2, 3, 4, 5, 6, 7, 8, 9, 10, 11)[_i]
+HOTKEY_CODES.update(
+    {
+        "SPACE": 57,
+        "ENTER": 28,
+        "TAB": 15,
+        "ESC": 1,
+        "BACKSPACE": 14,
+        "INSERT": 110,
+        "DELETE": 111,
+        "HOME": 102,
+        "END": 107,
+        "PAGEUP": 104,
+        "PAGEDOWN": 109,
+        "UP": 103,
+        "DOWN": 108,
+        "LEFT": 105,
+        "RIGHT": 106,
+    }
+)
+KEY_NAMES = {code: name for name, code in HOTKEY_CODES.items()}
+
+
+def _default_hotkeys() -> list[dict[str, Any]]:
+    return [
+        {"id": f"h{index}", "key": f"F{12 + index}", "entity_id": "", "action": "toggle"}
+        for index in range(1, 13)
+    ]
 
 ALLOWED_DOMAINS = (
     "light",
@@ -214,15 +258,50 @@ def _normalize_items(raw: Any) -> list[dict[str, Any]]:
     return result
 
 
-def _service_for(entity_id: str) -> tuple[str, str]:
+def _normalize_hotkeys(raw: Any) -> list[dict[str, Any]]:
+    defaults = _default_hotkeys()
+    if not isinstance(raw, list):
+        return defaults
+    result: list[dict[str, Any]] = []
+    for index, default in enumerate(defaults):
+        entry = raw[index] if index < len(raw) and isinstance(raw[index], dict) else {}
+        key = str(entry.get("key") or default["key"]).strip().upper()
+        if key not in HOTKEY_CODES:
+            key = default["key"]
+        entity_id = str(entry.get("entity_id") or "").strip()
+        if entity_id.split(".", 1)[0] not in ALLOWED_DOMAINS:
+            entity_id = ""
+        action = str(entry.get("action") or "toggle")
+        if action not in HOTKEY_ACTIONS:
+            action = "toggle"
+        result.append(
+            {
+                "id": default["id"],
+                "key": key,
+                "entity_id": entity_id,
+                "action": action,
+            }
+        )
+    return result
+
+
+def _service_for(entity_id: str, action: str = "toggle") -> tuple[str, str]:
     domain = entity_id.split(".", 1)[0]
     if domain in ("light", "switch", "fan", "input_boolean", "cover"):
+        if action == "on":
+            return domain, "turn_on"
+        if action == "off":
+            return domain, "turn_off"
         return domain, "toggle"
     if domain == "scene":
         return "scene", "turn_on"
     if domain == "script":
         return "script", "turn_on"
     if domain == "automation":
+        if action == "on":
+            return "automation", "turn_on"
+        if action == "off":
+            return "automation", "turn_off"
         return "automation", "toggle"
     if domain in ("button", "input_button"):
         return domain, "press"
@@ -257,6 +336,7 @@ class StateStore:
         data.setdefault("view", "list")
         if data["view"] not in SUPPORTED_VIEWS:
             data["view"] = "list"
+        data["hotkeys"] = _normalize_hotkeys(data.get("hotkeys"))
         data.setdefault("pair_key", secrets.token_urlsafe(18))
 
         # Migrate the old flat entity list to ordered panel items.
@@ -316,6 +396,11 @@ class StateStore:
     def view(self) -> str:
         value = str(self.data.get("view", "list"))
         return value if value in SUPPORTED_VIEWS else "list"
+
+    @property
+    def hotkeys(self) -> list[dict[str, Any]]:
+        raw = self.data.get("hotkeys", [])
+        return raw if isinstance(raw, list) else []
 
 
 class HomeAssistant:
@@ -390,9 +475,9 @@ class HomeAssistant:
         )
         return str(text or "").strip()[:4000]
 
-    async def call_service(self, entity_id: str) -> None:
+    async def call_service(self, entity_id: str, action: str = "toggle") -> None:
         store = self.plugin.store
-        domain, service = _service_for(entity_id)
+        domain, service = _service_for(entity_id, action)
         await self._request(
             "POST",
             store.data["ha_url"],
@@ -402,15 +487,89 @@ class HomeAssistant:
         )
 
 
+class HotkeyListener(threading.Thread):
+    """Reads key presses from /dev/input without grabbing the devices."""
+
+    def __init__(self, plugin: "Plugin") -> None:
+        super().__init__(daemon=True, name="DomusHotkeys")
+        self.plugin = plugin
+        self.stop_event = threading.Event()
+        self.fds: list[int] = []
+
+    def stop(self) -> None:
+        self.stop_event.set()
+
+    def run(self) -> None:
+        event_struct = struct.Struct("llHHi")
+        event_size = event_struct.size
+        fds: dict[int, str] = {}
+        try:
+            for path in glob.glob("/dev/input/event*"):
+                try:
+                    fds[os.open(path, os.O_RDONLY | os.O_NONBLOCK)] = path
+                except OSError:
+                    continue
+            if not fds:
+                self.plugin.hotkeys_error = "No read access to /dev/input"
+                decky.logger.warning("Domus: cannot read /dev/input; hotkeys disabled")
+                return
+            self.fds = list(fds)
+            self.plugin.hotkeys_ready = True
+            self.plugin.hotkeys_error = ""
+            decky.logger.info("Domus: hotkey listener on %s input devices", len(fds))
+            while not self.stop_event.is_set():
+                try:
+                    ready, _, _ = select.select(list(fds), [], [], 0.5)
+                except OSError:
+                    break
+                for fd in ready:
+                    try:
+                        data = os.read(fd, event_size * 64)
+                    except BlockingIOError:
+                        continue
+                    except OSError:
+                        path = fds.pop(fd, None)
+                        try:
+                            os.close(fd)
+                        except OSError:
+                            pass
+                        if path:
+                            decky.logger.info("Domus: input device closed: %s", path)
+                        continue
+                    for offset in range(0, len(data) - event_size + 1, event_size):
+                        try:
+                            _, _, kind, code, value = event_struct.unpack_from(
+                                data, offset
+                            )
+                        except struct.error:
+                            break
+                        if kind == 1 and value == 1:
+                            name = KEY_NAMES.get(code)
+                            if name:
+                                self.plugin.on_hotkey(name)
+        finally:
+            for fd in list(fds):
+                try:
+                    os.close(fd)
+                except OSError:
+                    pass
+
+
 class Plugin:
     # -- Decky lifecycle -----------------------------------------------------
 
     async def _main(self) -> None:
+        self.loop = asyncio.get_event_loop()
         self.store = StateStore()
         self.session = aiohttp.ClientSession(trust_env=False)
         self.ha = HomeAssistant(self)
         self._states_cache: dict[str, dict[str, Any]] = {}
         self._qr_cache: tuple[str, str] | None = None
+        self._last_hotkey: dict[str, float] = {}
+        self.hotkeys_ready = False
+        self.hotkeys_error = ""
+        self.hotkey_listener = HotkeyListener(self)
+        self.hotkey_listener.start()
         self.port = PAIR_PORT
         self.runner: web.AppRunner | None = None
 
@@ -432,6 +591,8 @@ class Plugin:
             decky.logger.error("Domus: no free port for the pairing server")
 
     async def _unload(self) -> None:
+        if getattr(self, "hotkey_listener", None) is not None:
+            self.hotkey_listener.stop()
         if getattr(self, "runner", None) is not None:
             await self.runner.cleanup()
             self.runner = None
@@ -494,6 +655,37 @@ class Plugin:
         self.store.save()
         self._states_cache.clear()
         return await self._pairing_payload()
+
+    def on_hotkey(self, key: str) -> None:
+        if not self.store.configured:
+            return
+        entry = next(
+            (
+                hotkey
+                for hotkey in self.store.hotkeys
+                if hotkey.get("key") == key and hotkey.get("entity_id")
+            ),
+            None,
+        )
+        if not entry:
+            return
+        now = time.monotonic()
+        if now - self._last_hotkey.get(key, 0.0) < 0.45:
+            return
+        self._last_hotkey[key] = now
+        if self.loop and self.loop.is_running():
+            asyncio.run_coroutine_threadsafe(self._trigger_hotkey(entry), self.loop)
+
+    async def _trigger_hotkey(self, entry: dict[str, Any]) -> None:
+        entity_id = str(entry.get("entity_id") or "")
+        action = str(entry.get("action") or "toggle")
+        if not entity_id:
+            return
+        try:
+            await self.ha.call_service(entity_id, action)
+            decky.logger.info("Domus: hotkey %s -> %s", entry.get("key"), entity_id)
+        except Exception as exc:
+            decky.logger.warning("Domus: hotkey failed: %s", exc)
 
     # -- helpers ------------------------------------------------------------
 
@@ -599,6 +791,7 @@ class Plugin:
         app.router.add_post("/api/items", self._handle_items)
         app.router.add_post("/api/settings", self._handle_settings)
         app.router.add_post("/api/template/preview", self._handle_template_preview)
+        app.router.add_post("/api/hotkeys", self._handle_hotkeys)
         app.router.add_post("/api/selection", self._handle_selection)
         app.router.add_post("/api/press", self._handle_press)
         app.router.add_post("/api/disconnect", self._handle_disconnect)
@@ -673,6 +866,9 @@ class Plugin:
                 "items": self.store.items,
                 "tile_size": self.store.tile_size,
                 "view": self.store.view,
+                "hotkeys": self.store.hotkeys,
+                "hotkeys_ready": self.hotkeys_ready,
+                "hotkeys_error": self.hotkeys_error,
                 "max_tiles": MAX_TILES,
                 "version": VERSION,
                 "lang": str(self.store.data.get("lang", "en")),
@@ -859,6 +1055,23 @@ class Plugin:
         except HAError as exc:
             return web.json_response({"error": str(exc), "code": exc.code}, status=502)
         return web.json_response({"ok": True, "text": text})
+
+    async def _handle_hotkeys(self, request: web.Request) -> web.StreamResponse:
+        try:
+            body = await request.json()
+        except Exception:
+            return web.json_response(
+                {"error": "Invalid request", "code": "invalid_request"}, status=400
+            )
+        raw = body.get("hotkeys") if isinstance(body, dict) else None
+        if not isinstance(raw, list):
+            return web.json_response(
+                {"error": "Invalid hotkey list", "code": "invalid_hotkeys"}, status=400
+            )
+        hotkeys = _normalize_hotkeys(raw)
+        self.store.data["hotkeys"] = hotkeys
+        self.store.save()
+        return web.json_response({"ok": True, "hotkeys": hotkeys})
 
     async def _handle_selection(self, request: web.Request) -> web.StreamResponse:
         try:

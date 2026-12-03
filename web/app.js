@@ -31,6 +31,27 @@ import { LANGUAGES, LOCALES } from "./locales.js";
     input_button: "IB",
   };
 
+  const HOTKEY_KEY_OPTIONS = [
+    ...Array.from({ length: 24 }, (_, index) => `F${index + 1}`),
+    ..."ABCDEFGHIJKLMNOPQRSTUVWXYZ".split(""),
+    ..."1234567890".split(""),
+    "SPACE",
+    "ENTER",
+    "TAB",
+    "ESC",
+    "BACKSPACE",
+    "INSERT",
+    "DELETE",
+    "HOME",
+    "END",
+    "PAGEUP",
+    "PAGEDOWN",
+    "UP",
+    "DOWN",
+    "LEFT",
+    "RIGHT",
+  ];
+
   const LOCALE_TAGS = {
     en: "en-GB",
     it: "it-IT",
@@ -50,6 +71,9 @@ import { LANGUAGES, LOCALES } from "./locales.js";
     tiles: [],
     tileSize: "normal",
     view: "list",
+    hotkeys: [],
+    hotkeysReady: false,
+    hotkeysError: "",
     pickerReturn: "panel",
     configured: false,
     max: 60,
@@ -111,7 +135,7 @@ import { LANGUAGES, LOCALES } from "./locales.js";
   }
 
   function show(section) {
-    ["noKey", "setup", "picker", "panel", "editor"].forEach((id) => {
+    ["noKey", "setup", "picker", "panel", "editor", "hotkeys"].forEach((id) => {
       $(id).hidden = id !== section;
     });
     window.scrollTo({ top: 0, behavior: "instant" });
@@ -658,6 +682,120 @@ import { LANGUAGES, LOCALES } from "./locales.js";
     }
   }
 
+  function renderHotkeys() {
+    const list = $("hotkeyList");
+    if (!list) return;
+    const status = $("hotkeyStatus");
+    if (status) {
+      status.textContent = state.hotkeysReady
+        ? t("hotkeys.ready")
+        : t("hotkeys.unavailable", { error: state.hotkeysError || "unknown" });
+      status.classList.toggle("hotkey-warning", !state.hotkeysReady);
+    }
+
+    list.textContent = "";
+    const hotkeys = state.hotkeys.length
+      ? state.hotkeys
+      : Array.from({ length: 12 }, (_, index) => ({
+          key: `F${13 + index}`,
+          entity_id: "",
+          action: "toggle",
+        }));
+
+    for (const hotkey of hotkeys) {
+      const row = document.createElement("div");
+      row.className = "hotkey-row";
+
+      const key = document.createElement("select");
+      key.className = "hotkey-key";
+      const keyOptions = HOTKEY_KEY_OPTIONS.includes(hotkey.key)
+        ? HOTKEY_KEY_OPTIONS
+        : [hotkey.key, ...HOTKEY_KEY_OPTIONS];
+      for (const name of keyOptions) {
+        const option = document.createElement("option");
+        option.value = name;
+        option.textContent = name;
+        key.appendChild(option);
+      }
+      key.value = hotkey.key || "F13";
+
+      const entity = document.createElement("select");
+      entity.className = "hotkey-entity";
+      const none = document.createElement("option");
+      none.value = "";
+      none.textContent = t("hotkeys.none");
+      entity.appendChild(none);
+      const entities = [...state.entities].sort((a, b) =>
+        a.name.localeCompare(b.name),
+      );
+      let found = false;
+      for (const item of entities) {
+        const option = document.createElement("option");
+        option.value = item.entity_id;
+        option.textContent = item.name;
+        entity.appendChild(option);
+        if (item.entity_id === hotkey.entity_id) found = true;
+      }
+      if (hotkey.entity_id && !found) {
+        const option = document.createElement("option");
+        option.value = hotkey.entity_id;
+        option.textContent = hotkey.entity_id;
+        entity.appendChild(option);
+      }
+      entity.value = hotkey.entity_id || "";
+
+      const action = document.createElement("select");
+      action.className = "hotkey-action";
+      for (const name of ["toggle", "on", "off", "press"]) {
+        const option = document.createElement("option");
+        option.value = name;
+        option.textContent = t(`hotkeys.${name}`);
+        action.appendChild(option);
+      }
+      action.value = hotkey.action || "toggle";
+
+      row.append(key, entity, action);
+      list.appendChild(row);
+    }
+  }
+
+  async function openHotkeys() {
+    if (!state.configured) {
+      show("setup");
+      return;
+    }
+    stopPolling();
+    try {
+      await refreshStatus();
+      if (!state.entities.length) await loadEntities();
+      show("hotkeys");
+      renderHotkeys();
+    } catch (error) {
+      setConn("err");
+      banner(error.message);
+    }
+  }
+
+  async function saveHotkeys() {
+    const rows = [...$("hotkeyList").children];
+    const hotkeys = rows.map((row) => ({
+      key: row.querySelector(".hotkey-key").value,
+      entity_id: row.querySelector(".hotkey-entity").value,
+      action: row.querySelector(".hotkey-action").value,
+    }));
+    try {
+      const data = await api("/api/hotkeys", {
+        method: "POST",
+        body: { hotkeys },
+      });
+      state.hotkeys = data.hotkeys || hotkeys;
+      renderHotkeys();
+      toast(t("hotkeys.saved"));
+    } catch (error) {
+      banner(error.message);
+    }
+  }
+
   async function refreshStatus() {
     const status = await api("/api/status");
     state.configured = Boolean(status.configured);
@@ -670,6 +808,9 @@ import { LANGUAGES, LOCALES } from "./locales.js";
     );
     state.tileSize = status.tile_size || "normal";
     state.view = status.view || "list";
+    state.hotkeys = status.hotkeys || state.hotkeys;
+    state.hotkeysReady = Boolean(status.hotkeys_ready);
+    state.hotkeysError = status.hotkeys_error || "";
     $("haUrl").value = status.ha_url || "";
     $("tileSize").value = state.tileSize;
     $("viewMode").value = state.view;
@@ -711,6 +852,7 @@ import { LANGUAGES, LOCALES } from "./locales.js";
     renderEntities();
     renderTiles();
     renderItemsEditor();
+    renderHotkeys();
   }
 
   async function applyLanguage(lang) {
@@ -884,6 +1026,13 @@ import { LANGUAGES, LOCALES } from "./locales.js";
     stopPolling();
     show("setup");
   });
+  $("openHotkeys").addEventListener("click", openHotkeys);
+  $("saveHotkeys").addEventListener("click", () => void saveHotkeys());
+  $("hotkeysToSetup").addEventListener("click", () => {
+    stopPolling();
+    show("setup");
+  });
+  $("hotkeysToPanel").addEventListener("click", openPanel);
 
   document.addEventListener("visibilitychange", () => {
     if (document.visibilityState === "visible" && !$("panel").hidden) {

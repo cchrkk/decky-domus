@@ -74,7 +74,10 @@
       </div>
 
       <div class="divider"></div>
-      <button id="disconnect" class="danger ghost" type="button" hidden data-i18n="setup.disconnect">Disconnect Home Assistant</button>
+      <div class="actions">
+        <button id="openHotkeys" class="ghost" type="button" data-i18n="hotkeys.configure">Hotkeys</button>
+        <button id="disconnect" class="danger ghost" type="button" hidden data-i18n="setup.disconnect">Disconnect Home Assistant</button>
+      </div>
     </section>
 
     <section id="picker" class="card" hidden>
@@ -111,6 +114,26 @@
         </div>
       </div>
       <div id="tiles" class="tiles"></div>
+    </section>
+
+    <section id="hotkeys" class="card" hidden>
+      <div class="row between">
+        <div>
+          <div class="kicker">Domus</div>
+          <h1 data-i18n="hotkeys.title">Hotkeys</h1>
+          <p class="muted small" data-i18n="hotkeys.subtitle">Bind keyboard keys to Home Assistant entities. Map controller buttons to these keys in Steam Input.</p>
+        </div>
+        <button id="hotkeysToSetup" class="ghost" type="button" data-i18n="panel.settings">Settings</button>
+      </div>
+
+      <div id="hotkeyStatus" class="hint"></div>
+      <p class="muted small hotkey-help" data-i18n="hotkeys.help"></p>
+      <div id="hotkeyList" class="hotkey-list"></div>
+
+      <div class="actions">
+        <button id="saveHotkeys" class="primary" type="button" data-i18n="hotkeys.save">Save hotkeys</button>
+        <button id="hotkeysToPanel" class="ghost" type="button" data-i18n="picker.panel">Panel</button>
+      </div>
     </section>
 
     <section id="editor" class="card" hidden>

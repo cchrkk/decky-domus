@@ -49,6 +49,11 @@ back to the phone.
   `X-Frame-Options: DENY` and a restrictive Content Security Policy on the page.
 - Entity IDs and domains are validated against an allow-list before a service
   call.
+- The optional hotkey listener opens `/dev/input/event*` read-only, does not
+  grab the devices, and only acts on the key names configured in the Hotkeys
+  page. It needs the `input` group; the default `deck` user is in it. It cannot
+  read key events on systems where that permission is missing, and the page
+  reports the listener as unavailable.
 
 ## Reporting
 

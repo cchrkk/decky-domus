@@ -34,8 +34,11 @@ network; nothing leaves your LAN.
 | **Pairing** | QR pairing from the phone, no config file editing |
 | **Entities** | search and filter lights, switches, fans, helpers, covers, scenes, scripts, automations and buttons |
 | **Tap actions** | toggle, activate, run, enable/disable, press |
-| **Panel** | the selected entities appear as buttons in the Quick Access menu |
+| **Panel** | ordered entity buttons in the Quick Access menu, with a list or compact glance layout |
+| **Templates** | add read-only Home Assistant template cards above/below the buttons; Jinja is rendered by HA |
+| **Layout** | add, remove, reorder (drag or arrows) and size the buttons from Settings → Layout / Hotkeys |
 | **Phone panel** | the same page works as a touch panel from the phone |
+| **Hotkeys** | 12 slots default to F13–F24; map any key to an entity and action, then bind it in Steam Input |
 | **Languages** | English, Italiano, Deutsch, Français, Español, Português (Brasil); the choice applies to the phone page and the Decky panel |
 | **Theme** | dark, soft blue, rounded cards, no gradients or glow |
 
@@ -69,8 +72,37 @@ and install it with Decky's zip installer, or extract it to
 3. Enter the Home Assistant URL (e.g. `http://homeassistant.local:8123`) and a
    long-lived token.
 4. Pick entities and save. They appear in the QAM; tap to toggle/run.
-5. Use **Show QR / pairing** to reopen the page later and change the selection.
-6. Change the language from the header or from **Settings → Language**.
+5. Open **Layout** to reorder items, add a template card, or change the button size.
+6. In **Settings**, choose the Deck view (List or Glance), language and button size.
+7. Open **Hotkeys** to bind F13–F24 (or another key) to an entity/action. In
+   Steam Input, map a controller button or combo to the same key.
+8. Use **Show QR / pairing** to reopen the page later and change the selection.
+
+## Hotkeys
+
+**Settings → Hotkeys** has 12 slots, defaulting to `F13`–`F24`. Each slot has an
+entity and an action (toggle, turn on, turn off, press). Any key name in the
+selector can be used.
+
+The Deck cannot intercept a controller button from a normal plugin, so the
+mapping is done by Steam Input:
+
+1. In Steam Input, map the button or combo you want to a key such as `F13`.
+2. In Domus, set that same key and choose the entity/action.
+3. The backend listens on `/dev/input/event*` read-only and calls Home
+   Assistant when the key arrives.
+
+The listener needs the `deck` user to be in the `input` group (it is by
+default). The Hotkeys page shows whether the listener is active; if it is not,
+the plugin does not have permission to read input devices and will say so.
+
+## Templates
+
+**Layout → Add template** creates a read-only info card. The template is Jinja
+sent to Home Assistant's `/api/template` endpoint and rendered there; it can
+read states and attributes, but it cannot call services. Use **Preview** to
+check it before adding. Template cards can be placed above or below entity
+buttons and reordered with the same layout controls.
 
 ## How this was built — vibecoded
 
@@ -81,9 +113,12 @@ name, theme and logos.
 What that means before you point it at your home:
 
 - **The parts claimed here were tried for real** — the phone page in a browser,
-  the setup flow, the entity picker, the panel toggles, the six languages, the
-  release workflow, and the plugin page inside the Decky Quick Access menu on a
-  real Steam Machine.
+  the setup flow, the entity picker, the ordered layout, template previews, the
+  six languages, the release workflow, the plugin page inside the Decky Quick
+  Access menu (list and glance) on a real Steam Machine, and the hotkey listener
+  starting with access to `/dev/input`. The final key-to-HA action has not been
+  fired against a real light from a controller mapping; test your own mapping
+  before relying on it.
 - **AI-written code has specific failure modes.** The first version imported a
   Python module from the wrong directory and the plugin silently failed to load;
   the first release workflow failed because `archiver` changed its ESM export.
@@ -101,7 +136,10 @@ network unencrypted. Do not expose port `8791` to the internet.
 
 The pairing key is a bearer secret: anyone who scans the QR can control the
 supported entities until the key is rotated (delete `state.json` and reload the
-plugin). Full details in [SECURITY.md](SECURITY.md).
+plugin). The hotkey listener reads `/dev/input/event*` without grabbing the
+devices; it only acts on the keys configured in the Hotkeys page and needs the
+Deck user to be in the `input` group (the default `deck` user is). Full details
+in [SECURITY.md](SECURITY.md).
 
 ## Build
 
@@ -121,7 +159,7 @@ that version. The release workflow checks the pair, builds, packages exactly one
 ZIP and creates the GitHub release.
 
 ```sh
-npm version 0.2.1
+npm version 0.3.1
 git push origin main --follow-tags
 ```
 

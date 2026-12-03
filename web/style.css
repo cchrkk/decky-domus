@@ -397,6 +397,20 @@ button:hover:not(:disabled) { border-color: var(--accent); }
 
 .template-preview.info-error { color: #ffc9cd; border-color: #55272b; }
 
+.hotkey-list { border: 1px solid var(--border); border-radius: 8px; overflow: hidden; margin-bottom: 12px; }
+.hotkey-row {
+  display: grid;
+  grid-template-columns: 76px minmax(0, 1fr) 92px;
+  gap: 6px;
+  padding: 7px 8px;
+  border-bottom: 1px solid var(--border);
+  background: #181b21;
+}
+.hotkey-row:last-child { border-bottom: 0; }
+.hotkey-row select { padding: 6px 7px; font-size: 12px; }
+.hotkey-warning { border-color: #6b5620; background: #33290f; color: #ffe6b0; }
+.hotkey-help { margin: 0 0 12px; }
+
 #tiles[data-size="small"] {
   grid-template-columns: repeat(auto-fill, minmax(110px, 1fr));
   gap: 8px;

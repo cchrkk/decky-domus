@@ -1,4 +1,9 @@
-import { ButtonItem, PanelSection, PanelSectionRow } from "@decky/ui";
+import {
+  ButtonItem,
+  DialogButton,
+  PanelSection,
+  PanelSectionRow,
+} from "@decky/ui";
 import {
   callable,
   definePlugin,
@@ -297,6 +302,143 @@ function TilesView({
   );
 }
 
+function GlanceView({
+  snapshot,
+  busy,
+  onPress,
+  onShowPair,
+}: {
+  snapshot: Snapshot;
+  busy: string | null;
+  onPress: (tile: EntityItem) => void;
+  onShowPair: () => void;
+}) {
+  const { items, pairing } = snapshot;
+  const size = snapshot.settings?.tile_size ?? "normal";
+  const columns = size === "large" ? 1 : 2;
+  const tileHeight = size === "large" ? 96 : size === "small" ? 58 : 72;
+  const nameSize = size === "large" ? 15 : size === "small" ? 11 : 13;
+
+  return (
+    <>
+      <PanelSection title="Domus">
+        {items.length === 0 && (
+          <PanelSectionRow>
+            <div style={{ fontSize: 12, opacity: 0.75, lineHeight: 1.4, padding: "2px 0 8px" }}>
+              {tr(pairing.lang, "tiles.empty")}
+            </div>
+          </PanelSectionRow>
+        )}
+        {items.length > 0 && (
+          <PanelSectionRow>
+            <div
+              style={{
+                display: "grid",
+                gridTemplateColumns: `repeat(${columns}, minmax(0, 1fr))`,
+                gap: 6,
+                width: "100%",
+              }}
+            >
+              {items.map((item) => {
+                if (item.type === "template") {
+                  return (
+                    <div
+                      key={item.id}
+                      style={{
+                        gridColumn: "1 / -1",
+                        padding: "7px 8px",
+                        borderBottom: "1px solid rgba(255,255,255,.08)",
+                      }}
+                    >
+                      <div
+                        style={{
+                          fontSize: 10,
+                          letterSpacing: "0.07em",
+                          textTransform: "uppercase",
+                          opacity: 0.6,
+                          marginBottom: 3,
+                        }}
+                      >
+                        {item.title || tr(pairing.lang, "editor.template")}
+                      </div>
+                      <div
+                        style={{
+                          fontSize: 13,
+                          lineHeight: 1.4,
+                          whiteSpace: "pre-wrap",
+                          overflowWrap: "anywhere",
+                          color: item.error ? "#ff9aa6" : undefined,
+                        }}
+                      >
+                        {item.error
+                          ? `${tr(pairing.lang, "template.previewError")}: ${item.error}`
+                          : item.text}
+                      </div>
+                    </div>
+                  );
+                }
+                return (
+                  <DialogButton
+                    key={item.id}
+                    onClick={() => onPress(item)}
+                    disabled={busy !== null || !item.available}
+                    style={{
+                      minHeight: tileHeight,
+                      padding: "8px",
+                      display: "flex",
+                      flexDirection: "column",
+                      alignItems: "flex-start",
+                      justifyContent: "space-between",
+                      gap: 3,
+                      textAlign: "left",
+                      opacity: item.available ? 1 : 0.5,
+                    }}
+                  >
+                    <span
+                      style={{
+                        fontFamily: MONO,
+                        fontSize: 9,
+                        letterSpacing: "0.08em",
+                        opacity: 0.6,
+                      }}
+                    >
+                      {DOMAIN_CODES[item.domain] ?? "··"}
+                    </span>
+                    <span
+                      style={{
+                        fontSize: nameSize,
+                        fontWeight: 600,
+                        lineHeight: 1.2,
+                        overflow: "hidden",
+                        textOverflow: "ellipsis",
+                        whiteSpace: "nowrap",
+                        maxWidth: "100%",
+                      }}
+                    >
+                      {item.name}
+                    </span>
+                    <span style={{ fontSize: 9, opacity: 0.65, marginTop: "auto" }}>
+                      {busy === item.entity_id ? "..." : stateLabel(item, pairing.lang)}
+                    </span>
+                  </DialogButton>
+                );
+              })}
+            </div>
+          </PanelSectionRow>
+        )}
+      </PanelSection>
+
+      <PanelSection>
+        <PanelSectionRow>
+          <ButtonItem layout="below" onClick={onShowPair}>
+            {tr(pairing.lang, "tiles.showPair")}
+          </ButtonItem>
+        </PanelSectionRow>
+      </PanelSection>
+    </>
+  );
+}
+
 function Content() {
   const [snapshot, setSnapshot] = useState<Snapshot | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
@@ -353,6 +495,17 @@ function Content() {
 
   if (showPair || !snapshot.pairing.configured) {
     return <PairView pairing={snapshot.pairing} onBack={() => setShowPair(false)} />;
+  }
+
+  if (snapshot.settings?.view === "glance") {
+    return (
+      <GlanceView
+        snapshot={snapshot}
+        busy={busy}
+        onPress={onPress}
+        onShowPair={() => setShowPair(true)}
+      />
+    );
   }
 
   return (
