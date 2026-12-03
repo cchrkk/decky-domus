@@ -60,7 +60,7 @@ network; nothing leaves your LAN.
 
 Download the latest `domus-v*.zip` from [Releases](https://github.com/cchrkk/decky-domus/releases)
 and install it with Decky's zip installer, or extract it to
-`~/homebrew/plugins/domus` and reload Decky.
+`~/homebrew/plugins/Domus` and reload Decky.
 
 ## Usage
 
