@@ -75,7 +75,6 @@
 
       <div class="divider"></div>
       <div class="actions">
-        <button id="openHotkeys" class="ghost" type="button" data-i18n="hotkeys.configure">Hotkeys</button>
         <button id="disconnect" class="danger ghost" type="button" hidden data-i18n="setup.disconnect">Disconnect Home Assistant</button>
       </div>
     </section>
@@ -110,6 +109,7 @@
         <div class="actions">
           <button id="toEditor" class="ghost" type="button" data-i18n="panel.layout">Layout</button>
           <button id="toPicker" class="ghost" type="button" data-i18n="panel.entities">Entities</button>
+          <button id="toHotkeys" class="ghost" type="button" data-i18n="hotkeys.configure">Hotkeys</button>
           <button id="toSetup" class="ghost" type="button" data-i18n="panel.settings">Settings</button>
         </div>
       </div>
@@ -127,6 +127,7 @@
       </div>
 
       <div id="hotkeyStatus" class="hint"></div>
+      <div id="lastKey" class="hint" hidden></div>
       <p class="muted small hotkey-help" data-i18n="hotkeys.help"></p>
       <div id="hotkeyList" class="hotkey-list"></div>
 

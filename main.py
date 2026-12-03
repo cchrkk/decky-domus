@@ -505,29 +505,46 @@ class HotkeyListener(threading.Thread):
     def stop(self) -> None:
         self.stop_event.set()
 
+    def _scan(self, fds: dict[int, str], initial: bool = False) -> None:
+        known = set(fds.values())
+        for path in glob.glob("/dev/input/event*"):
+            if path in known:
+                continue
+            try:
+                fds[os.open(path, os.O_RDONLY | os.O_NONBLOCK)] = path
+            except OSError:
+                continue
+            if not initial:
+                decky.logger.info("Domus: input device added: %s", path)
+        self.fds = list(fds)
+        self.plugin.hotkeys_ready = bool(fds)
+        self.plugin.hotkeys_error = "" if fds else "No read access to /dev/input"
+        if initial:
+            if fds:
+                decky.logger.info("Domus: hotkey listener on %s input devices", len(fds))
+            else:
+                decky.logger.warning("Domus: cannot read /dev/input; hotkeys disabled")
+
     def run(self) -> None:
         event_struct = struct.Struct("llHHi")
         event_size = event_struct.size
         fds: dict[int, str] = {}
         try:
-            for path in glob.glob("/dev/input/event*"):
-                try:
-                    fds[os.open(path, os.O_RDONLY | os.O_NONBLOCK)] = path
-                except OSError:
-                    continue
-            if not fds:
-                self.plugin.hotkeys_error = "No read access to /dev/input"
-                decky.logger.warning("Domus: cannot read /dev/input; hotkeys disabled")
-                return
-            self.fds = list(fds)
-            self.plugin.hotkeys_ready = True
-            self.plugin.hotkeys_error = ""
-            decky.logger.info("Domus: hotkey listener on %s input devices", len(fds))
+            self._scan(fds, initial=True)
+            last_scan = time.monotonic()
             while not self.stop_event.is_set():
-                try:
-                    ready, _, _ = select.select(list(fds), [], [], 0.5)
-                except OSError:
-                    break
+                now = time.monotonic()
+                if now - last_scan >= 2.0:
+                    self._scan(fds)
+                    last_scan = now
+                if fds:
+                    try:
+                        ready, _, _ = select.select(list(fds), [], [], 0.5)
+                    except OSError:
+                        break
+                else:
+                    ready = []
+                    self.stop_event.wait(0.5)
                 for fd in ready:
                     try:
                         data = os.read(fd, event_size * 64)
@@ -552,6 +569,8 @@ class HotkeyListener(threading.Thread):
                         if kind == 1 and value == 1:
                             name = KEY_NAMES.get(code)
                             if name:
+                                self.plugin.last_key = name
+                                self.plugin.last_key_at = time.monotonic()
                                 self.plugin.on_hotkey(name)
         finally:
             for fd in list(fds):
@@ -574,6 +593,8 @@ class Plugin:
         self._last_hotkey: dict[str, float] = {}
         self.hotkeys_ready = False
         self.hotkeys_error = ""
+        self.last_key = ""
+        self.last_key_at = 0.0
         self.hotkey_listener = HotkeyListener(self)
         self.hotkey_listener.start()
         self.port = PAIR_PORT
@@ -890,6 +911,7 @@ class Plugin:
                 "hotkeys": self.store.hotkeys,
                 "hotkeys_ready": self.hotkeys_ready,
                 "hotkeys_error": self.hotkeys_error,
+                "last_key": self.last_key,
                 "max_tiles": MAX_TILES,
                 "version": VERSION,
                 "lang": str(self.store.data.get("lang", "en")),

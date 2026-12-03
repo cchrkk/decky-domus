@@ -75,7 +75,7 @@ function MdiIcon({
   opacity = 0.8,
 }: {
   name?: string;
-  size?: number;
+  size?: number | string;
   opacity?: number;
 }) {
   const path = ICONS[name ?? ""] ?? ICONS["mdi:information-outline"];
@@ -333,10 +333,8 @@ function GlanceView({
   const { items, pairing } = snapshot;
   const size = snapshot.settings?.tile_size ?? "normal";
   const columns = size === "large" ? 1 : 2;
-  const tileHeight = size === "large" ? 96 : size === "small" ? 56 : 72;
-  const nameSize = size === "large" ? 15 : size === "small" ? 11 : 13;
-  const iconSize = size === "large" ? 18 : size === "small" ? 13 : 15;
-  const tilePadding = size === "large" ? 10 : size === "small" ? 6 : 8;
+  const scale = size === "large" ? 1.15 : size === "small" ? 0.9 : 1;
+  const minHeight = size === "large" ? "5.2em" : size === "small" ? "4em" : "4.5em";
 
   return (
     <>
@@ -407,20 +405,18 @@ function GlanceView({
                     onClick={() => onPress(item)}
                     disabled={busy !== null || !item.available}
                     style={{
-                      height: tileHeight,
-                      minHeight: tileHeight,
-                      maxHeight: tileHeight,
+                      fontSize: scale === 1 ? undefined : `${scale}em`,
+                      minHeight,
                       minWidth: 0,
                       width: "100%",
                       maxWidth: "100%",
                       boxSizing: "border-box",
-                      overflow: "hidden",
-                      padding: tilePadding,
+                      padding: "0.45em",
                       display: "flex",
                       flexDirection: "column",
                       alignItems: "flex-start",
                       justifyContent: "space-between",
-                      gap: 3,
+                      gap: "0.22em",
                       textAlign: "left",
                       opacity: item.available ? 1 : 0.5,
                     }}
@@ -433,22 +429,30 @@ function GlanceView({
                         opacity: 0.7,
                       }}
                     >
-                      <MdiIcon name={itemIcon(item)} size={iconSize} opacity={1} />
+                      <MdiIcon name={itemIcon(item)} size="1.15em" opacity={1} />
                     </span>
                     <span
                       style={{
-                        fontSize: nameSize,
+                        fontSize: "1em",
                         fontWeight: 600,
-                        lineHeight: 1.2,
-                        overflow: "hidden",
-                        textOverflow: "ellipsis",
-                        whiteSpace: "nowrap",
+                        lineHeight: 1.35,
+                        overflowWrap: "anywhere",
                         maxWidth: "100%",
+                        display: "-webkit-box",
+                        WebkitBoxOrient: "vertical",
+                        WebkitLineClamp: 2,
+                        overflow: "hidden",
                       }}
                     >
                       {item.name}
                     </span>
-                    <span style={{ fontSize: 9, opacity: 0.65, marginTop: "auto" }}>
+                    <span
+                      style={{
+                        fontSize: "0.72em",
+                        opacity: 0.7,
+                        marginTop: "auto",
+                      }}
+                    >
                       {busy === item.entity_id ? "..." : stateLabel(item, pairing.lang)}
                     </span>
                   </DialogButton>

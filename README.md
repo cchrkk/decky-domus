@@ -82,7 +82,7 @@ and install it with Decky's zip installer, or extract it to
 
 ## Hotkeys
 
-**Settings → Hotkeys** has 12 slots, defaulting to `F1`–`F12`. Each slot has an
+**Panel → Hotkeys** has 12 slots, defaulting to `F1`–`F12`. Each slot has an
 entity and an action (toggle, turn on, turn off, press). Any key name in the
 selector can be used.
 
@@ -97,9 +97,23 @@ mapping is done by Steam Input:
 3. The backend listens on `/dev/input/event*` read-only and calls Home
    Assistant when the key arrives.
 
-The listener needs the `deck` user to be in the `input` group (it is by
-default). The Hotkeys page shows whether the listener is active; if it is not,
-the plugin does not have permission to read input devices and will say so.
+Decky starts plugin backends without supplementary groups, so the `deck` user
+being in the `input` group is not enough. Grant read access to the event devices
+with this udev rule, then reload udev and restart Decky:
+
+```sh
+sudo tee /etc/udev/rules.d/99-domus-input.rules >/dev/null <<'EOF'
+# Domus: Decky plugins start without supplementary groups.
+SUBSYSTEM=="input", KERNEL=="event*", RUN+="/usr/bin/setfacl -m u:deck:rw /dev/input/%k"
+EOF
+sudo udevadm control --reload-rules
+sudo udevadm trigger --subsystem-match=input
+```
+
+The listener rescans `/dev/input` every two seconds, so controller virtual
+keyboards that appear later are picked up. The Hotkeys page shows the last key
+received: press the mapped button and check that the key appears there before
+blaming Home Assistant.
 
 ## Layout and icons
 

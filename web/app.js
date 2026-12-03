@@ -75,6 +75,7 @@ import { DOMAIN_ICON, MDI_ICONS, MDI_NAMES } from "./icons.js";
     hotkeys: [],
     hotkeysReady: false,
     hotkeysError: "",
+    lastKey: "",
     iconTarget: null,
     iconCurrent: "",
     editingTemplate: null,
@@ -83,6 +84,7 @@ import { DOMAIN_ICON, MDI_ICONS, MDI_NAMES } from "./icons.js";
     configured: false,
     max: 60,
     polling: null,
+    lastKeyPolling: null,
     busy: false,
   };
 
@@ -466,6 +468,37 @@ import { DOMAIN_ICON, MDI_ICONS, MDI_NAMES } from "./icons.js";
       clearInterval(state.polling);
       state.polling = null;
     }
+    stopLastKeyPolling();
+  }
+
+  function updateLastKey() {
+    const lastKey = $("lastKey");
+    if (!lastKey) return;
+    lastKey.textContent = state.lastKey
+      ? t("hotkeys.lastKey", { key: state.lastKey })
+      : "";
+    lastKey.hidden = !state.lastKey;
+  }
+
+  function stopLastKeyPolling() {
+    if (state.lastKeyPolling) {
+      clearInterval(state.lastKeyPolling);
+      state.lastKeyPolling = null;
+    }
+  }
+
+  function startLastKeyPolling() {
+    stopLastKeyPolling();
+    state.lastKeyPolling = setInterval(async () => {
+      if (document.visibilityState !== "visible" || $("hotkeys").hidden) return;
+      try {
+        const status = await api("/api/status");
+        state.lastKey = status.last_key || "";
+        updateLastKey();
+      } catch (_) {
+        /* keep the previous key */
+      }
+    }, 2000);
   }
 
   async function openPanel() {
@@ -902,6 +935,7 @@ import { DOMAIN_ICON, MDI_ICONS, MDI_NAMES } from "./icons.js";
         : t("hotkeys.unavailable", { error: state.hotkeysError || "unknown" });
       status.classList.toggle("hotkey-warning", !state.hotkeysReady);
     }
+    updateLastKey();
 
     list.textContent = "";
     const hotkeys = state.hotkeys.length
@@ -980,6 +1014,7 @@ import { DOMAIN_ICON, MDI_ICONS, MDI_NAMES } from "./icons.js";
       if (!state.entities.length) await loadEntities();
       show("hotkeys");
       renderHotkeys();
+      startLastKeyPolling();
     } catch (error) {
       setConn("err");
       banner(error.message);
@@ -1021,6 +1056,7 @@ import { DOMAIN_ICON, MDI_ICONS, MDI_NAMES } from "./icons.js";
     state.hotkeys = status.hotkeys || state.hotkeys;
     state.hotkeysReady = Boolean(status.hotkeys_ready);
     state.hotkeysError = status.hotkeys_error || "";
+    state.lastKey = status.last_key || "";
     $("haUrl").value = status.ha_url || "";
     $("tileSize").value = state.tileSize;
     $("viewMode").value = state.view;
@@ -1260,7 +1296,7 @@ import { DOMAIN_ICON, MDI_ICONS, MDI_NAMES } from "./icons.js";
     stopPolling();
     show("setup");
   });
-  $("openHotkeys").addEventListener("click", openHotkeys);
+  $("toHotkeys").addEventListener("click", openHotkeys);
   $("saveHotkeys").addEventListener("click", () => void saveHotkeys());
   $("hotkeysToSetup").addEventListener("click", () => {
     stopPolling();
