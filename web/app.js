@@ -512,6 +512,18 @@ import { DOMAIN_ICON, MDI_ICONS, MDI_NAMES } from "./icons.js";
     startPolling();
   }
 
+  function goHome() {
+    if (!key) {
+      show("noKey");
+      return;
+    }
+    if (state.configured) {
+      void openPanel();
+    } else {
+      show("setup");
+    }
+  }
+
   async function loadEntities() {
     const data = await api("/api/entities");
     state.entities = data.entities || [];
@@ -1061,6 +1073,7 @@ import { DOMAIN_ICON, MDI_ICONS, MDI_NAMES } from "./icons.js";
     $("tileSize").value = state.tileSize;
     $("viewMode").value = state.view;
     $("disconnect").hidden = !state.configured;
+    $("setupToPanel").hidden = !state.configured;
     if (status.lang && LOCALES[status.lang] && status.lang !== state.lang) {
       setLanguage(status.lang, false);
     }
@@ -1187,6 +1200,15 @@ import { DOMAIN_ICON, MDI_ICONS, MDI_NAMES } from "./icons.js";
     } finally {
       button.disabled = false;
       button.textContent = label;
+    }
+  });
+
+  $("setupToPanel").addEventListener("click", () => void openPanel());
+  $("brandHome").addEventListener("click", goHome);
+  $("brandHome").addEventListener("keydown", (event) => {
+    if (event.key === "Enter" || event.key === " ") {
+      event.preventDefault();
+      goHome();
     }
   });
 

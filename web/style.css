@@ -43,7 +43,8 @@ body {
   border-bottom: 1px solid var(--border);
 }
 
-.brand { display: flex; align-items: center; gap: 9px; }
+.brand { display: flex; align-items: center; gap: 9px; cursor: pointer; user-select: none; }
+.brand:focus-visible { outline: 2px solid var(--accent); outline-offset: 4px; border-radius: 6px; }
 .brand-icon { width: 28px; height: 28px; display: block; }
 .brand-wordmark { width: 96px; height: auto; display: block; }
 
