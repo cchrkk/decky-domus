@@ -103,6 +103,11 @@ The listener rescans `/dev/input` every two seconds. The Hotkeys page shows the
 last key received; press the key and check that it appears there before blaming
 Home Assistant.
 
+> **Help wanted:** controller hotkeys are blocked by Steam Input's exclusive
+> grab on the controller devices. If you know a supported way to observe
+> controller buttons from a Decky plugin, comment on
+> [issue #2](https://github.com/cchrkk/decky-domus/issues/2).
+
 ## Layout and icons
 
 **Layout** lists every item in panel order. Drag the `≡` handle (or use the

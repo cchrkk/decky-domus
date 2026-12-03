@@ -436,6 +436,8 @@ button:hover:not(:disabled) { border-color: var(--accent); }
 .hotkey-row select { padding: 6px 7px; font-size: 12px; }
 .hotkey-warning { border-color: #6b5620; background: #33290f; color: #ffe6b0; }
 .hotkey-help { margin: 0 0 12px; }
+.hotkey-limit { display: flex; flex-direction: column; gap: 4px; border-color: #3b4a66; background: #182233; color: #cfe0ff; }
+.hotkey-limit a { color: var(--accent); font-weight: 600; }
 
 #tiles[data-size="small"] {
   grid-template-columns: repeat(auto-fill, minmax(110px, 1fr));
