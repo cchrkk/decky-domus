@@ -333,8 +333,10 @@ function GlanceView({
   const { items, pairing } = snapshot;
   const size = snapshot.settings?.tile_size ?? "normal";
   const columns = size === "large" ? 1 : 2;
-  const tileHeight = size === "large" ? 96 : size === "small" ? 58 : 72;
+  const tileHeight = size === "large" ? 96 : size === "small" ? 56 : 72;
   const nameSize = size === "large" ? 15 : size === "small" ? 11 : 13;
+  const iconSize = size === "large" ? 18 : size === "small" ? 13 : 15;
+  const tilePadding = size === "large" ? 10 : size === "small" ? 6 : 8;
 
   return (
     <>
@@ -405,12 +407,15 @@ function GlanceView({
                     onClick={() => onPress(item)}
                     disabled={busy !== null || !item.available}
                     style={{
+                      height: tileHeight,
                       minHeight: tileHeight,
+                      maxHeight: tileHeight,
                       minWidth: 0,
                       width: "100%",
                       maxWidth: "100%",
                       boxSizing: "border-box",
-                      padding: "8px",
+                      overflow: "hidden",
+                      padding: tilePadding,
                       display: "flex",
                       flexDirection: "column",
                       alignItems: "flex-start",
@@ -428,7 +433,7 @@ function GlanceView({
                         opacity: 0.7,
                       }}
                     >
-                      <MdiIcon name={itemIcon(item)} size={14} opacity={1} />
+                      <MdiIcon name={itemIcon(item)} size={iconSize} opacity={1} />
                     </span>
                     <span
                       style={{
