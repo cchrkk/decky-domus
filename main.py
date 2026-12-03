@@ -343,6 +343,11 @@ class Plugin:
         )
         if os.path.exists(old_state) and not STATE_FILE.exists():
             try:
+                SETTINGS_DIR.mkdir(parents=True, exist_ok=True)
+                try:
+                    os.chmod(SETTINGS_DIR, 0o700)
+                except OSError:
+                    pass
                 decky.logger.info("Migrating state from HA Touch")
                 decky.migrate_settings(old_state)
                 # The old path held the HA token; do not leave a second copy.
