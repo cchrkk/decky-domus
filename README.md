@@ -1,33 +1,39 @@
-# Domus
-
-<p>
-  <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="assets/lockup-on-dark.svg">
-    <img src="assets/lockup-on-light.svg" alt="Domus" width="180">
-  </picture>
+<p align="center">
+  <img src="assets/lockup-on-dark.svg" alt="Domus" width="420">
 </p>
 
-Control Home Assistant from the Steam Deck Quick Access menu. Pairing happens on
-your phone: scan the QR shown by the plugin, paste the Home Assistant URL and a
-long-lived access token, and pick the entities you care about. They show up as
-buttons in the Decky panel.
+<h1 align="center">Domus</h1>
+
+<p align="center">
+  Home Assistant in the Steam Deck Quick Access menu.<br>
+  Scan a QR from your phone, pick the entities, tap them from the Deck.
+</p>
+
+<p align="center">
+  <img src="assets/vibecoded.svg" alt="Vibecoded: AI-written, human-decided, tried and corrected" width="380">
+</p>
+
+<p align="center">
+  <img src="assets/screenshots/setup.jpg" alt="Domus phone setup page" width="45%">
+  <img src="assets/screenshots/panel.jpg" alt="Domus phone panel with four entities" width="45%">
+</p>
+
+<p align="center"><sub>Phone setup · phone panel. The same entities appear in the Decky panel.</sub></p>
 
 Domus is a Decky Loader plugin. The phone page is served by the Deck on the local
 network; nothing leaves your LAN.
 
-## Features
+## What it does
 
-- QR pairing from the phone, no manual IP or config file editing.
-- Entity picker with search and domain filters.
-- Tap to toggle lights, switches, fans, helpers and covers.
-- Tap to activate scenes, run scripts, enable/disable automations, press buttons.
-- Panel state refreshes while the Quick Access menu is open.
-- The same page works as a phone touch panel.
-- Six UI languages: English, Italiano, Deutsch, Français, Español, Português
-  (Brasil). The choice is stored on the Deck and applies to the phone page and
-  the Decky panel.
-- Theme: charcoal, Steam blue, square corners, monospace labels. No gradients,
-  no glow.
+| | |
+|---|---|
+| **Pairing** | QR pairing from the phone, no config file editing |
+| **Entities** | search and filter lights, switches, fans, helpers, covers, scenes, scripts, automations and buttons |
+| **Tap actions** | toggle, activate, run, enable/disable, press |
+| **Panel** | the selected entities appear as buttons in the Quick Access menu |
+| **Phone panel** | the same page works as a touch panel from the phone |
+| **Languages** | English, Italiano, Deutsch, Français, Español, Português (Brasil); the choice applies to the phone page and the Decky panel |
+| **Theme** | dark, soft blue, rounded cards, no gradients or glow |
 
 ## Supported entities
 
@@ -52,9 +58,46 @@ Download the latest `domus-v*.zip` from [Releases](https://github.com/cchrkk/dec
 and install it with Decky's zip installer, or extract it to
 `~/homebrew/plugins/domus` and reload Decky.
 
-Domus is also submitted to the
-[Decky Plugins Extended](https://github.com/beallio/decky-plugins-extended)
-catalog, which can install and update it like a normal store plugin.
+## Usage
+
+1. Open Domus in the Quick Access menu.
+2. Scan the QR with your phone (same LAN).
+3. Enter the Home Assistant URL (e.g. `http://homeassistant.local:8123`) and a
+   long-lived token.
+4. Pick entities and save. They appear in the QAM; tap to toggle/run.
+5. Use **Show QR / pairing** to reopen the page later and change the selection.
+6. Change the language from the header or from **Settings → Language**.
+
+## How this was built — vibecoded
+
+**The code and most of this documentation were written by prompting an AI.** A
+human decided what to build, tried it, reported what did not work, and chose the
+name, theme and logos.
+
+What that means before you point it at your home:
+
+- **The parts claimed here were tried for real** — the phone page in a browser,
+  the setup flow, the entity picker, the panel toggles, the six languages and the
+  release workflow. The QAM frontend builds and loads, but the current visual
+  check on the Steam Machine is still pending.
+- **AI-written code has specific failure modes.** The first version imported a
+  Python module from the wrong directory and the plugin silently failed to load;
+  the first release workflow failed because `archiver` changed its ESM export.
+  The causes and fixes are in the commit history, not hidden.
+- **Read the code before trusting it with your home.** It is plain Python,
+  vanilla JS and a small TypeScript frontend, with no native binaries.
+
+## Security
+
+Short version: the Home Assistant token is stored on the Deck in
+`state.json` with mode `0600` inside a `0700` directory. It is never logged and
+never returned by the API. It is **not encrypted**: the `deck` user and root can
+read it, and the phone page is plain HTTP on the LAN, so the token crosses that
+network unencrypted. Do not expose port `8791` to the internet.
+
+The pairing key is a bearer secret: anyone who scans the QR can control the
+supported entities until the key is rotated (delete `state.json` and reload the
+plugin). Full details in [SECURITY.md](SECURITY.md).
 
 ## Build
 
@@ -78,59 +121,7 @@ npm version 0.2.1
 git push origin main --follow-tags
 ```
 
-A tag with a hyphen (`v0.3.0-beta.1`) is published as a prerelease; the extended
-catalog keeps prereleases in its testing channel.
-
-## Usage
-
-1. Open Domus in the Quick Access menu.
-2. Scan the QR with your phone (same LAN).
-3. Enter the Home Assistant URL (e.g. `http://homeassistant.local:8123`) and a
-   long-lived token.
-4. Pick entities and save. They appear in the QAM; tap to toggle/run.
-5. Use **Show QR / pairing** to reopen the page later and change the selection.
-6. Change the language from the header or from **Settings → Language**.
-
-## How it works
-
-```
-Deck (Decky plugin)                         Phone
-┌──────────────────────────────┐            ┌────────────────────┐
-│ QAM panel: QR + tiles        │  scan QR   │ setup page (LAN)   │
-│ backend: aiohttp on :8791  ◄─┼────────────┤ URL + HA token     │
-│ state: settings/domus/...    │   HTTP     │ entity picker      │
-└──────────────┬───────────────┘            └────────────────────┘
-               │ REST /api
-        Home Assistant
-```
-
-The QR URL carries a random pairing key. Every `/api/*` call must send it in
-the `X-Pair-Key` header. The Home Assistant token is stored on the Deck, never
-returned by the API and never stored on the phone.
-
-## Security
-
-Read [SECURITY.md](SECURITY.md) for the full model. Short version:
-
-- `state.json` is written with mode `0600` in a `0700` directory.
-- The Home Assistant token is stored in plain text. It is readable by the
-  `deck` user and by root. A local encryption key stored next to it would not
-  change that; a passphrase would break automatic startup.
-- The token never appears in logs or API responses.
-- The phone page is plain HTTP on the LAN. The token travels from the phone to
-  the Deck unencrypted on that network. Do not expose port `8791` to the
-  internet.
-- The pairing key is a bearer secret: anyone who scans the QR can control the
-  supported entities until the key is rotated. Delete `state.json` and reload
-  the plugin to rotate it; this also removes the token and selection.
-- Security headers and a restrictive CSP are set on the page.
-
-## Languages
-
-Locales live in `src/locales.js` and are shared by the phone page and the Decky
-frontend (the backend serves the same file to the browser). To add a language,
-add an entry to `LANGUAGES` and a matching `LOCALES` object, then add the code
-to `SUPPORTED_LANGS` in `main.py`.
+A tag with a hyphen (`v0.3.0-beta.1`) is published as a prerelease.
 
 ## Layout
 
@@ -141,17 +132,17 @@ web/                 phone setup page (HTML/CSS/JS)
 src/locales.js       shared EN/IT/DE/FR/ES/PT-BR strings
 src/index.tsx        Decky QAM frontend
 src/DomusIcon.tsx    QAM icon component
-assets/              Domus SVG logos
+assets/              logos, banner, screenshots
 dist/index.js        built frontend
 ```
 
 ## Limitations
 
 - Plain HTTP on the LAN; no TLS termination.
-- Tokens are not encrypted at rest.
+- Token not encrypted at rest.
+- Polling every ~5 seconds, not a WebSocket subscription.
 - Entity order follows the selection order; drag-and-drop ordering is not
   implemented yet.
-- State updates use polling every ~5 seconds, not a WebSocket subscription.
 
 Domus is an independent project and is not affiliated with Home Assistant or
 Valve.
