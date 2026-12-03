@@ -193,6 +193,8 @@ class StateStore:
         data.setdefault("token", "")
         data.setdefault("selected", [])
         data.setdefault("lang", "en")
+        if data["lang"] not in SUPPORTED_LANGS:
+            data["lang"] = "en"
         data.setdefault("pair_key", secrets.token_urlsafe(18))
         if not isinstance(data["selected"], list):
             data["selected"] = []
