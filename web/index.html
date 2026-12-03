@@ -96,7 +96,7 @@
 
       <div class="actions sticky">
         <button id="saveSelection" class="primary" data-i18n="picker.save">Save selection</button>
-        <button id="toPanel" class="ghost" type="button" data-i18n="picker.panel">Panel</button>
+        <button id="toPanel" class="ghost" type="button" data-i18n="nav.back">Back</button>
       </div>
     </section>
 
@@ -132,7 +132,7 @@
 
       <div class="actions">
         <button id="saveHotkeys" class="primary" type="button" data-i18n="hotkeys.save">Save hotkeys</button>
-        <button id="hotkeysToPanel" class="ghost" type="button" data-i18n="picker.panel">Panel</button>
+        <button id="hotkeysToPanel" class="ghost" type="button" data-i18n="nav.back">Back</button>
       </div>
     </section>
 
@@ -152,7 +152,7 @@
         <button id="addEntities" class="primary" type="button" data-i18n="editor.addEntities">Add entities</button>
         <button id="showTemplateForm" class="ghost" type="button" data-i18n="editor.addTemplate">Add template</button>
         <button id="saveLayout" class="ghost" type="button" data-i18n="editor.save">Save layout</button>
-        <button id="editorToPanel" class="ghost" type="button" data-i18n="picker.panel">Panel</button>
+        <button id="editorToPanel" class="ghost" type="button" data-i18n="nav.back">Back</button>
       </div>
 
       <div id="templateForm" class="template-form" hidden>
@@ -167,6 +167,7 @@
         <div class="actions">
           <button id="previewTemplate" class="ghost" type="button" data-i18n="template.preview">Preview</button>
           <button id="addTemplate" class="primary" type="button" data-i18n="template.add">Add to panel</button>
+          <button id="cancelTemplate" class="ghost" type="button" data-i18n="editor.cancel" hidden>Cancel</button>
         </div>
         <div id="templatePreview" class="template-preview muted" data-i18n="template.previewEmpty">Preview appears here.</div>
       </div>
@@ -181,6 +182,24 @@
       </div>
       <input id="iconSearch" class="search" type="search" data-i18n-placeholder="icons.search" placeholder="Search icons..." autocomplete="off" spellcheck="false" />
       <div id="iconGrid" class="icon-grid"></div>
+    </div>
+  </div>
+
+  <div id="nameEditor" class="icon-picker" hidden>
+    <div class="icon-picker-card" role="dialog" aria-modal="true">
+      <div class="row between">
+        <h2 data-i18n="editor.editEntity">Edit entity</h2>
+        <button id="closeNameEditor" class="icon-button" type="button" aria-label="Close">×</button>
+      </div>
+      <label class="field">
+        <span data-i18n="editor.name">Display name</span>
+        <input id="itemName" maxlength="80" autocomplete="off" />
+      </label>
+      <p id="itemEntityId" class="muted small"></p>
+      <div class="actions">
+        <button id="saveItemName" class="primary" type="button" data-i18n="editor.saveChanges">Save changes</button>
+        <button id="cancelItemName" class="ghost" type="button" data-i18n="editor.cancel">Cancel</button>
+      </div>
     </div>
   </div>
 

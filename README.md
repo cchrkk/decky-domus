@@ -39,7 +39,7 @@ network; nothing leaves your LAN.
 | **Layout** | add, remove, reorder (drag or arrows) and size the buttons from Settings → Layout / Hotkeys |
 | **Icons** | pick any Material Design icon per item, or keep the domain default |
 | **Phone panel** | the same page works as a touch panel from the phone |
-| **Hotkeys** | 12 slots default to F13–F24; map any key to an entity and action, then bind it in Steam Input |
+| **Hotkeys** | 12 slots default to F1–F12; map any key to an entity and action, then bind it in Steam Input |
 | **Languages** | English, Italiano, Deutsch, Français, Español, Português (Brasil); the choice applies to the phone page and the Decky panel |
 | **Theme** | dark, soft blue, rounded cards, no gradients or glow |
 
@@ -76,20 +76,23 @@ and install it with Decky's zip installer, or extract it to
 5. Open **Layout** to reorder items, add a template card, change an icon, or
    change the button size.
 6. In **Settings**, choose the Deck view (List or Glance), language and button size.
-7. Open **Hotkeys** to bind F13–F24 (or another key) to an entity/action. In
+7. Open **Hotkeys** to bind F1–F12 (or another key) to an entity/action. In
    Steam Input, map a controller button or combo to the same key.
 8. Use **Show QR / pairing** to reopen the page later and change the selection.
 
 ## Hotkeys
 
-**Settings → Hotkeys** has 12 slots, defaulting to `F13`–`F24`. Each slot has an
+**Settings → Hotkeys** has 12 slots, defaulting to `F1`–`F12`. Each slot has an
 entity and an action (toggle, turn on, turn off, press). Any key name in the
 selector can be used.
+
+Steam Input cannot bind `F13`–`F24`, so the defaults use the function keys that
+its keyboard actually offers. Pick keys your game does not already use.
 
 The Deck cannot intercept a controller button from a normal plugin, so the
 mapping is done by Steam Input:
 
-1. In Steam Input, map the button or combo you want to a key such as `F13`.
+1. In Steam Input, map the button or combo you want to a key such as `F1`.
 2. In Domus, set that same key and choose the entity/action.
 3. The backend listens on `/dev/input/event*` read-only and calls Home
    Assistant when the key arrives.
@@ -100,8 +103,9 @@ the plugin does not have permission to read input devices and will say so.
 
 ## Layout and icons
 
-**Layout** lists every item in panel order. Use the arrows (or drag) to move it,
-`×` to remove it, and tap the icon to open the icon picker: 110 Material Design
+**Layout** lists every item in panel order. Drag the `≡` handle (or use the
+arrows) to move it, tap the pencil to edit a template or rename an entity, and
+`×` to remove it. Tap the icon to open the icon picker: 111 Material Design
 icons bundled with the plugin, searchable by name. Without a choice, an item
 uses the icon for its entity domain (light, switch, scene...).
 
@@ -115,8 +119,9 @@ uses the icon for its entity domain (light, switch, scene...).
 sent to Home Assistant's `/api/template` endpoint and rendered there; it can
 read states and attributes, but it cannot call services. Use **Preview** to
 check it before adding. Template cards can be placed above or below entity
-buttons and reordered with the same layout controls. Tap the icon in **Layout**
-to give the card any Material Design icon.
+buttons and reordered with the same layout controls. Tap the pencil in
+**Layout** to edit the title or template; tap the icon to give the card any
+Material Design icon.
 
 ## How this was built — vibecoded
 

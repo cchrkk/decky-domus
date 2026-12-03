@@ -363,6 +363,7 @@ function GlanceView({
                       key={item.id}
                       style={{
                         gridColumn: "1 / -1",
+                        minWidth: 0,
                         padding: "7px 8px",
                         borderBottom: "1px solid rgba(255,255,255,.08)",
                       }}
@@ -405,6 +406,10 @@ function GlanceView({
                     disabled={busy !== null || !item.available}
                     style={{
                       minHeight: tileHeight,
+                      minWidth: 0,
+                      width: "100%",
+                      maxWidth: "100%",
+                      boxSizing: "border-box",
                       padding: "8px",
                       display: "flex",
                       flexDirection: "column",

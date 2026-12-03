@@ -21,7 +21,7 @@ const names = [
   "battery-charging", "solar-power", "transmission-tower", "car", "motorbike", "train", "airplane",
   "map-marker", "account", "account-group", "bell", "bell-outline", "shield-home", "shield-check",
   "lock", "palette", "gamepad-variant", "information-outline", "alert-circle-outline",
-  "check-circle-outline", "star", "heart", "cog", "dots-horizontal",
+  "check-circle-outline", "star", "heart", "cog", "pencil", "dots-horizontal",
 ];
 
 const toExport = (name) => `mdi${name.split("-").map((part) => part[0].toUpperCase() + part.slice(1)).join("")}`;

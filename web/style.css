@@ -342,8 +342,8 @@ button:hover:not(:disabled) { border-color: var(--accent); }
 }
 
 .item-row:last-child { border-bottom: 0; }
-.item-row.dragging { opacity: 0.45; }
-.item-row.drag-over { outline: 1px solid var(--accent); outline-offset: -1px; }
+.item-row.dragging { opacity: 0.55; background: #1d2129; }
+.item-row.drag-over { outline: 1px solid var(--accent); outline-offset: -1px; background: #1a2130; }
 
 .item-handle {
   flex: 0 0 auto;
@@ -352,6 +352,8 @@ button:hover:not(:disabled) { border-color: var(--accent); }
   line-height: 1;
   cursor: grab;
   user-select: none;
+  touch-action: none;
+  padding: 4px 2px;
 }
 
 .item-body { display: flex; flex: 1; min-width: 0; align-items: center; gap: 7px; flex-wrap: wrap; }

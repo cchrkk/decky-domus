@@ -33,7 +33,7 @@ import { DOMAIN_ICON, MDI_ICONS, MDI_NAMES } from "./icons.js";
   };
 
   const HOTKEY_KEY_OPTIONS = [
-    ...Array.from({ length: 24 }, (_, index) => `F${index + 1}`),
+    ...Array.from({ length: 12 }, (_, index) => `F${index + 1}`),
     ..."ABCDEFGHIJKLMNOPQRSTUVWXYZ".split(""),
     ..."1234567890".split(""),
     "SPACE",
@@ -77,6 +77,8 @@ import { DOMAIN_ICON, MDI_ICONS, MDI_NAMES } from "./icons.js";
     hotkeysError: "",
     iconTarget: null,
     iconCurrent: "",
+    editingTemplate: null,
+    editingEntity: null,
     pickerReturn: "panel",
     configured: false,
     max: 60,
@@ -526,12 +528,14 @@ import { DOMAIN_ICON, MDI_ICONS, MDI_NAMES } from "./icons.js";
       const row = document.createElement("div");
       row.className = "item-row";
       row.dataset.index = index;
-      row.draggable = true;
 
       const handle = document.createElement("span");
       handle.className = "item-handle";
       handle.textContent = "≡";
-      handle.title = t("editor.title");
+      handle.title = t("editor.drag");
+      handle.addEventListener("pointerdown", (event) =>
+        startItemDrag(event, index, row),
+      );
 
       const body = document.createElement("div");
       body.className = "item-body";
@@ -559,13 +563,25 @@ import { DOMAIN_ICON, MDI_ICONS, MDI_NAMES } from "./icons.js";
         meta.textContent = String(item.template || "").slice(0, 120);
       } else {
         const entityId = String(item.entity_id || "");
-        name.textContent = entityLabel(entityId);
+        name.textContent = item.name || entityLabel(entityId);
         meta.textContent = entityId;
       }
       body.append(iconButton, name, meta);
 
       const actions = document.createElement("span");
       actions.className = "item-actions";
+      const edit = document.createElement("button");
+      edit.type = "button";
+      edit.className = "icon-button";
+      edit.title = t("editor.edit");
+      edit.appendChild(iconSvg("mdi:pencil", 14));
+      edit.addEventListener("click", () => {
+        if (item.type === "template") {
+          openTemplateEditor(index);
+        } else {
+          openNameEditor(index);
+        }
+      });
       const up = document.createElement("button");
       up.type = "button";
       up.className = "icon-button";
@@ -586,30 +602,7 @@ import { DOMAIN_ICON, MDI_ICONS, MDI_NAMES } from "./icons.js";
       remove.textContent = "×";
       remove.title = t("editor.remove");
       remove.addEventListener("click", () => removeItem(index));
-      actions.append(up, down, remove);
-
-      row.addEventListener("dragstart", (event) => {
-        row.classList.add("dragging");
-        event.dataTransfer.effectAllowed = "move";
-        event.dataTransfer.setData("text/plain", String(index));
-      });
-      row.addEventListener("dragend", () => row.classList.remove("dragging"));
-      row.addEventListener("dragover", (event) => {
-        event.preventDefault();
-        row.classList.add("drag-over");
-      });
-      row.addEventListener("dragleave", () => row.classList.remove("drag-over"));
-      row.addEventListener("drop", (event) => {
-        event.preventDefault();
-        row.classList.remove("drag-over");
-        const from = Number(event.dataTransfer.getData("text/plain"));
-        if (Number.isInteger(from) && from !== index) {
-          const [moved] = state.items.splice(from, 1);
-          state.items.splice(index, 0, moved);
-          renderItemsEditor();
-          void saveLayout(true);
-        }
-      });
+      actions.append(edit, up, down, remove);
 
       row.append(handle, body, actions);
       wrap.appendChild(row);
@@ -686,6 +679,115 @@ import { DOMAIN_ICON, MDI_ICONS, MDI_NAMES } from "./icons.js";
     void saveLayout(true);
   }
 
+  let itemDrag = null;
+
+  function startItemDrag(event, index, row) {
+    if (event.button !== 0) return;
+    event.preventDefault();
+    itemDrag = { from: index, to: index, row };
+    row.classList.add("dragging");
+    window.addEventListener("pointermove", onItemDragMove);
+    window.addEventListener("pointerup", endItemDrag, { once: true });
+    window.addEventListener("pointercancel", endItemDrag, { once: true });
+  }
+
+  function onItemDragMove(event) {
+    if (!itemDrag) return;
+    const rows = [...$("itemList").querySelectorAll(".item-row")];
+    let target = itemDrag.from;
+    rows.forEach((row, index) => {
+      const rect = row.getBoundingClientRect();
+      if (event.clientY >= rect.top + rect.height / 2) target = index;
+    });
+    itemDrag.to = target;
+    rows.forEach((row, index) => {
+      row.classList.toggle(
+        "drag-over",
+        index === target && target !== itemDrag.from,
+      );
+    });
+    const margin = 48;
+    if (event.clientY < margin) window.scrollBy(0, -12);
+    else if (event.clientY > window.innerHeight - margin) {
+      window.scrollBy(0, 12);
+    }
+  }
+
+  function endItemDrag() {
+    if (!itemDrag) return;
+    const { from, to } = itemDrag;
+    $("itemList")
+      .querySelectorAll(".item-row")
+      .forEach((row) => row.classList.remove("dragging", "drag-over"));
+    window.removeEventListener("pointermove", onItemDragMove);
+    window.removeEventListener("pointerup", endItemDrag);
+    window.removeEventListener("pointercancel", endItemDrag);
+    itemDrag = null;
+    if (to === from) return;
+    const [moved] = state.items.splice(from, 1);
+    state.items.splice(to, 0, moved);
+    renderItemsEditor();
+    void saveLayout(true);
+  }
+
+  function openTemplateEditor(index) {
+    const item = state.items[index];
+    if (!item || item.type !== "template") return;
+    state.editingTemplate = index;
+    $("templateTitle").value = item.title || "";
+    $("templateText").value = item.template || "";
+    $("templatePreview").classList.remove("info-error");
+    $("templatePreview").textContent = t("template.previewEmpty");
+    $("templateForm").hidden = false;
+    $("addTemplate").dataset.i18n = "editor.saveChanges";
+    $("addTemplate").textContent = t("editor.saveChanges");
+    $("cancelTemplate").hidden = false;
+    $("templateForm").scrollIntoView({ behavior: "smooth", block: "center" });
+    $("templateTitle").focus();
+  }
+
+  function cancelTemplateEdit() {
+    state.editingTemplate = null;
+    $("templateTitle").value = "";
+    $("templateText").value = "";
+    $("templatePreview").classList.remove("info-error");
+    $("templatePreview").textContent = t("template.previewEmpty");
+    $("templateForm").hidden = true;
+    $("addTemplate").dataset.i18n = "template.add";
+    $("addTemplate").textContent = t("template.add");
+    $("cancelTemplate").hidden = true;
+  }
+
+  function openNameEditor(index) {
+    const item = state.items[index];
+    if (!item || item.type !== "entity") return;
+    state.editingEntity = index;
+    $("itemName").value = item.name || "";
+    $("itemEntityId").textContent = item.entity_id || "";
+    $("nameEditor").hidden = false;
+    $("itemName").focus();
+  }
+
+  function closeNameEditor() {
+    state.editingEntity = null;
+    $("nameEditor").hidden = true;
+  }
+
+  function saveItemName() {
+    if (state.editingEntity === null) return;
+    const item = state.items[state.editingEntity];
+    if (!item) {
+      closeNameEditor();
+      return;
+    }
+    const name = $("itemName").value.trim();
+    if (name) item.name = name;
+    else delete item.name;
+    closeNameEditor();
+    renderItemsEditor();
+    void saveLayout(true);
+  }
+
   function removeItem(index) {
     state.items.splice(index, 1);
     renderItemsEditor();
@@ -712,6 +814,8 @@ import { DOMAIN_ICON, MDI_ICONS, MDI_NAMES } from "./icons.js";
       show("setup");
       return;
     }
+    if (state.editingTemplate !== null) cancelTemplateEdit();
+    if (!$("nameEditor").hidden) closeNameEditor();
     stopPolling();
     try {
       await refreshStatus();
@@ -750,6 +854,17 @@ import { DOMAIN_ICON, MDI_ICONS, MDI_NAMES } from "./icons.js";
     const template = $("templateText").value.trim();
     if (!template) {
       banner(t("template.required"));
+      return;
+    }
+    if (state.editingTemplate !== null) {
+      const item = state.items[state.editingTemplate];
+      if (item) {
+        item.title = title;
+        item.template = template;
+      }
+      cancelTemplateEdit();
+      await saveLayout(true);
+      toast(t("editor.saved"));
       return;
     }
     state.items.push({ type: "template", title, template });
@@ -792,7 +907,7 @@ import { DOMAIN_ICON, MDI_ICONS, MDI_NAMES } from "./icons.js";
     const hotkeys = state.hotkeys.length
       ? state.hotkeys
       : Array.from({ length: 12 }, (_, index) => ({
-          key: `F${13 + index}`,
+          key: `F${1 + index}`,
           entity_id: "",
           action: "toggle",
         }));
@@ -812,7 +927,7 @@ import { DOMAIN_ICON, MDI_ICONS, MDI_NAMES } from "./icons.js";
         option.textContent = name;
         key.appendChild(option);
       }
-      key.value = hotkey.key || "F13";
+      key.value = hotkey.key || "F1";
 
       const entity = document.createElement("select");
       entity.className = "hotkey-entity";
@@ -1106,11 +1221,22 @@ import { DOMAIN_ICON, MDI_ICONS, MDI_NAMES } from "./icons.js";
   $("editorToPanel").addEventListener("click", openPanel);
   $("saveLayout").addEventListener("click", () => void saveLayout(false));
   $("showTemplateForm").addEventListener("click", () => {
+    if (state.editingTemplate !== null) {
+      cancelTemplateEdit();
+      return;
+    }
     $("templateForm").hidden = !$("templateForm").hidden;
     if (!$("templateForm").hidden) $("templateTitle").focus();
   });
   $("previewTemplate").addEventListener("click", () => void previewTemplate());
   $("addTemplate").addEventListener("click", () => void addTemplate());
+  $("cancelTemplate").addEventListener("click", cancelTemplateEdit);
+  $("closeNameEditor").addEventListener("click", closeNameEditor);
+  $("cancelItemName").addEventListener("click", closeNameEditor);
+  $("saveItemName").addEventListener("click", saveItemName);
+  $("nameEditor").addEventListener("click", (event) => {
+    if (event.target === $("nameEditor")) closeNameEditor();
+  });
   $("closeIconPicker").addEventListener("click", closeIconPicker);
   $("iconSearch").addEventListener("input", () =>
     renderIconGrid($("iconSearch").value),
@@ -1119,7 +1245,10 @@ import { DOMAIN_ICON, MDI_ICONS, MDI_NAMES } from "./icons.js";
     if (event.target === $("iconPicker")) closeIconPicker();
   });
   document.addEventListener("keydown", (event) => {
-    if (event.key === "Escape" && !$("iconPicker").hidden) closeIconPicker();
+    if (event.key !== "Escape") return;
+    if (!$("iconPicker").hidden) closeIconPicker();
+    else if (!$("nameEditor").hidden) closeNameEditor();
+    else if (state.editingTemplate !== null) cancelTemplateEdit();
   });
   $("tileSize").addEventListener("change", () => {
     void applySetting({ tile_size: $("tileSize").value });

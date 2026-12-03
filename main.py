@@ -76,7 +76,7 @@ KEY_NAMES = {code: name for name, code in HOTKEY_CODES.items()}
 
 def _default_hotkeys() -> list[dict[str, Any]]:
     return [
-        {"id": f"h{index}", "key": f"F{12 + index}", "entity_id": "", "action": "toggle"}
+        {"id": f"h{index}", "key": f"F{index}", "entity_id": "", "action": "toggle"}
         for index in range(1, 13)
     ]
 
@@ -231,6 +231,7 @@ def _normalize_items(raw: Any) -> list[dict[str, Any]]:
                     "id": f"e:{entity_id}",
                     "type": "entity",
                     "entity_id": entity_id,
+                    "name": str(entry.get("name") or "").strip()[:80],
                     "icon": str(entry.get("icon") or "").strip()[:64],
                 }
             )
@@ -284,6 +285,9 @@ def _normalize_hotkeys(raw: Any) -> list[dict[str, Any]]:
                 "action": action,
             }
         )
+    for index, entry in enumerate(result):
+        if not entry["entity_id"] and entry["key"] == f"F{13 + index}":
+            entry["key"] = f"F{1 + index}"
     return result
 
 
@@ -744,6 +748,9 @@ class Plugin:
                     }
                 else:
                     payload = _entity_payload(item)
+                custom_name = str(definition.get("name") or "").strip()
+                if custom_name:
+                    payload["name"] = custom_name
                 payload.update(
                     {
                         "id": definition.get("id"),
