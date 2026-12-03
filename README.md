@@ -19,10 +19,14 @@
 </p>
 
 <p align="center">
-  <img src="assets/screenshots/decky.png" alt="Domus panel inside the Decky Quick Access menu" width="55%">
+  <img src="assets/screenshots/decky.png" alt="Domus list inside the Decky Quick Access menu" width="55%">
 </p>
 
-<p align="center"><sub>Phone setup · phone panel · Decky Quick Access menu.</sub></p>
+<p align="center">
+  <img src="assets/screenshots/decky-glance.png" alt="Domus glance view inside the Decky Quick Access menu" width="40%">
+</p>
+
+<p align="center"><sub>Phone setup · phone panel · Decky list · Decky glance.</sub></p>
 
 Domus is a Decky Loader plugin. The phone page is served by the Deck on the local
 network; nothing leaves your LAN.
