@@ -1,0 +1,1 @@
+# No extra Python packages: the plugin uses aiohttp, which ships with Decky Loader.

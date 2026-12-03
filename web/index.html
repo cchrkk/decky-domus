@@ -1,0 +1,102 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <meta name="theme-color" content="#0e141b" />
+  <title>Domus</title>
+  <link rel="icon" href="/assets/icon.svg" type="image/svg+xml" />
+  <link rel="stylesheet" href="/style.css" />
+</head>
+<body>
+  <header class="top">
+    <div class="brand">
+      <img class="brand-icon" src="/assets/icon.svg" alt="" />
+      <img class="brand-wordmark" src="/assets/wordmark-light.svg" alt="Domus" />
+    </div>
+    <div class="head-actions">
+      <button id="langBtn" class="lang" type="button" aria-label="Language">EN</button>
+      <span id="conn" class="conn" data-state="idle"><span class="dot"></span><span id="connText">Deck</span></span>
+    </div>
+  </header>
+
+  <div id="banner" class="banner" role="alert" hidden></div>
+
+  <main>
+    <section id="noKey" class="card center" hidden>
+      <div class="kicker" data-i18n="noKey.kicker">Pairing</div>
+      <h1 data-i18n="noKey.title">Pairing required</h1>
+      <p class="muted" data-i18n="noKey.body">Open this page by scanning the QR code shown in the Decky panel. The link contains the pairing key.</p>
+    </section>
+
+    <section id="setup" class="card" hidden>
+      <div class="kicker" data-i18n="setup.kicker">Setup</div>
+      <h1 data-i18n="setup.title">Connect Home Assistant</h1>
+      <p class="muted" data-i18n="setup.intro">Enter your Home Assistant address and a long-lived access token. The token is stored on the Deck, not on the phone.</p>
+
+      <label class="field">
+        <span data-i18n="setup.languageLabel">Language</span>
+        <select id="langSelect" class="select"></select>
+      </label>
+
+      <label class="field">
+        <span data-i18n="setup.urlLabel">Home Assistant URL</span>
+        <input id="haUrl" inputmode="url" autocomplete="url" spellcheck="false" placeholder="http://homeassistant.local:8123" />
+      </label>
+
+      <label class="field">
+        <span data-i18n="setup.tokenLabel">Access token</span>
+        <input id="haToken" type="password" autocomplete="off" spellcheck="false" placeholder="eyJhbGciOi..." />
+      </label>
+
+      <p class="hint" data-i18n-html="setup.hint">Create the token in Home Assistant: <b>Profile → Security → Long-lived access tokens → Create token</b>. Copy it right away, it is shown only once.</p>
+
+      <div class="actions">
+        <button id="saveConfig" class="primary" data-i18n="setup.verify">Verify and save</button>
+        <button id="openHa" class="ghost" type="button" data-i18n="setup.openHa">Open HA</button>
+      </div>
+
+      <div class="divider"></div>
+      <button id="disconnect" class="danger ghost" type="button" hidden data-i18n="setup.disconnect">Disconnect Home Assistant</button>
+    </section>
+
+    <section id="picker" class="card" hidden>
+      <div class="row between">
+        <div>
+          <div class="kicker">Domus</div>
+          <h1 data-i18n="picker.title">Entities</h1>
+          <p class="muted small" data-i18n="picker.subtitle">Choose what to show and tap from the Deck.</p>
+        </div>
+        <span id="selCount" class="pill">0</span>
+      </div>
+
+      <input id="search" class="search" type="search" autocomplete="off" data-i18n-placeholder="picker.searchPlaceholder" placeholder="Search by name or entity..." />
+      <div id="chips" class="chips"></div>
+      <div id="entityList" class="entity-list"></div>
+
+      <div class="actions sticky">
+        <button id="saveSelection" class="primary" data-i18n="picker.save">Save selection</button>
+        <button id="toPanel" class="ghost" type="button" data-i18n="picker.panel">Panel</button>
+      </div>
+    </section>
+
+    <section id="panel" hidden>
+      <div class="row between panel-head">
+        <div>
+          <div class="kicker">Domus</div>
+          <h1 data-i18n="panel.title">Panel</h1>
+          <p id="panelSub" class="muted small"></p>
+        </div>
+        <div class="actions">
+          <button id="toPicker" class="ghost" type="button" data-i18n="panel.entities">Entities</button>
+          <button id="toSetup" class="ghost" type="button" data-i18n="panel.settings">Settings</button>
+        </div>
+      </div>
+      <div id="tiles" class="tiles"></div>
+    </section>
+  </main>
+
+  <div id="toast" class="toast" role="status" aria-live="polite" hidden></div>
+  <script type="module" src="/app.js"></script>
+</body>
+</html>

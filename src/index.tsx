@@ -1,0 +1,324 @@
+import { ButtonItem, PanelSection, PanelSectionRow } from "@decky/ui";
+import {
+  callable,
+  definePlugin,
+  toaster,
+  useQuickAccessVisible,
+} from "@decky/api";
+import { useCallback, useEffect, useState } from "react";
+import { DomusIcon } from "./DomusIcon";
+import { LOCALES as RAW_LOCALES } from "./locales.js";
+
+type Lang = "en" | "it" | "de" | "fr" | "es" | "pt-BR";
+
+const LOCALES = RAW_LOCALES as Record<string, Record<string, string>>;
+const MONO = "ui-monospace, SFMono-Regular, Consolas, monospace";
+
+type Pairing = {
+  url: string;
+  qr_svg: string;
+  configured: boolean;
+  selected: number;
+  port: number;
+  version: string;
+  lang: Lang;
+};
+
+type Tile = {
+  entity_id: string;
+  name: string;
+  domain: string;
+  state: string;
+  unit?: string | null;
+  available: boolean;
+};
+
+type Snapshot = {
+  pairing: Pairing;
+  tiles: Tile[];
+};
+
+const getSnapshot = callable<[], Snapshot>("get_snapshot");
+const pressEntity = callable<[entity_id: string], Tile[]>("press_entity");
+
+const DOMAIN_CODES: Record<string, string> = {
+  light: "LT",
+  switch: "SW",
+  fan: "FN",
+  input_boolean: "HB",
+  cover: "CV",
+  scene: "SC",
+  script: "SR",
+  automation: "AU",
+  button: "BT",
+  input_button: "IB",
+};
+
+function tr(lang: Lang, key: string, vars?: Record<string, string | number>): string {
+  let text = LOCALES[lang]?.[key] ?? LOCALES.en[key] ?? key;
+  if (vars) {
+    for (const [name, value] of Object.entries(vars)) {
+      text = text.split(`{${name}}`).join(String(value));
+    }
+  }
+  return text;
+}
+
+function qrSrc(svg: string): string {
+  return `data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}`;
+}
+
+function stateLabel(tile: Tile, lang: Lang): string {
+  if (!tile.available) return tr(lang, "state.unavailable");
+  switch (tile.domain) {
+    case "light":
+    case "switch":
+    case "fan":
+    case "input_boolean":
+      return tile.state === "on" ? tr(lang, "state.on") : tr(lang, "state.off");
+    case "cover":
+      if (tile.state === "open") return tr(lang, "state.open");
+      if (tile.state === "closed") return tr(lang, "state.closed");
+      return tile.state;
+    case "scene":
+      return tr(lang, "state.activate");
+    case "script":
+      return tr(lang, "state.run");
+    case "automation":
+      return tile.state === "on" ? tr(lang, "state.enabled") : tr(lang, "state.disabled");
+    case "button":
+    case "input_button":
+      return tr(lang, "state.press");
+    default:
+      return tile.state;
+  }
+}
+
+function PairView({ pairing, onBack }: { pairing: Pairing; onBack: () => void }) {
+  return (
+    <PanelSection title="Domus">
+      <PanelSectionRow>
+        <div
+          style={{
+            display: "flex",
+            flexDirection: "column",
+            alignItems: "center",
+            gap: 10,
+            padding: "4px 0",
+          }}
+        >
+          <img
+            src={qrSrc(pairing.qr_svg)}
+            alt="Domus pairing QR"
+            style={{
+              width: "100%",
+              maxWidth: 260,
+              background: "#fff",
+              borderRadius: 2,
+              padding: 8,
+              border: "1px solid rgba(255,255,255,.2)",
+            }}
+          />
+          <div
+            style={{
+              fontFamily: MONO,
+              fontSize: 10,
+              opacity: 0.7,
+              wordBreak: "break-all",
+              textAlign: "center",
+            }}
+          >
+            {pairing.url}
+          </div>
+          <div
+            style={{
+              fontSize: 12,
+              opacity: 0.7,
+              textAlign: "center",
+              lineHeight: 1.4,
+            }}
+          >
+            {tr(pairing.lang, "pair.instructions")}
+          </div>
+        </div>
+      </PanelSectionRow>
+      <PanelSectionRow>
+        <ButtonItem layout="below" onClick={onBack} disabled={!pairing.configured}>
+          {tr(pairing.lang, "pair.back")}
+        </ButtonItem>
+      </PanelSectionRow>
+    </PanelSection>
+  );
+}
+
+function TilesView({
+  snapshot,
+  busy,
+  onPress,
+  onShowPair,
+}: {
+  snapshot: Snapshot;
+  busy: string | null;
+  onPress: (tile: Tile) => void;
+  onShowPair: () => void;
+}) {
+  const { tiles, pairing } = snapshot;
+
+  return (
+    <>
+      <PanelSection title="Domus">
+        {tiles.length === 0 && (
+          <PanelSectionRow>
+            <div style={{ fontSize: 12, opacity: 0.75, lineHeight: 1.4, padding: "2px 0 8px" }}>
+              {tr(pairing.lang, "tiles.empty")}
+            </div>
+          </PanelSectionRow>
+        )}
+        {tiles.map((tile) => (
+          <PanelSectionRow key={tile.entity_id}>
+            <ButtonItem
+              layout="below"
+              onClick={() => onPress(tile)}
+              disabled={busy !== null || !tile.available}
+            >
+              <div
+                style={{
+                  display: "flex",
+                  alignItems: "center",
+                  gap: 9,
+                  width: "100%",
+                  opacity: tile.available ? 1 : 0.5,
+                }}
+              >
+                <span
+                  style={{
+                    fontFamily: MONO,
+                    fontSize: 9,
+                    letterSpacing: "0.08em",
+                    color: "rgba(255,255,255,.55)",
+                    border: "1px solid rgba(255,255,255,.18)",
+                    borderRadius: 2,
+                    padding: "2px 4px",
+                  }}
+                >
+                  {DOMAIN_CODES[tile.domain] ?? "··"}
+                </span>
+                <span
+                  style={{
+                    flex: 1,
+                    textAlign: "left",
+                    overflow: "hidden",
+                    textOverflow: "ellipsis",
+                    whiteSpace: "nowrap",
+                  }}
+                >
+                  {tile.name}
+                </span>
+                <span
+                  style={{
+                    fontFamily: MONO,
+                    fontSize: 9,
+                    letterSpacing: "0.06em",
+                    textTransform: "uppercase",
+                    opacity: 0.7,
+                  }}
+                >
+                  {busy === tile.entity_id ? "..." : stateLabel(tile, pairing.lang)}
+                </span>
+              </div>
+            </ButtonItem>
+          </PanelSectionRow>
+        ))}
+      </PanelSection>
+
+      <PanelSection>
+        <PanelSectionRow>
+          <ButtonItem layout="below" onClick={onShowPair}>
+            {tr(pairing.lang, "tiles.showPair")}
+          </ButtonItem>
+        </PanelSectionRow>
+      </PanelSection>
+    </>
+  );
+}
+
+function Content() {
+  const [snapshot, setSnapshot] = useState<Snapshot | null>(null);
+  const [busy, setBusy] = useState<string | null>(null);
+  const [showPair, setShowPair] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const visible = useQuickAccessVisible();
+
+  const load = useCallback(async () => {
+    try {
+      const data = await getSnapshot();
+      setSnapshot(data);
+      setError(null);
+    } catch (err) {
+      setError(String(err));
+    }
+  }, []);
+
+  useEffect(() => {
+    void load();
+  }, [load]);
+
+  useEffect(() => {
+    if (!visible) return;
+    const timer = window.setInterval(() => {
+      void load();
+    }, 5000);
+    return () => window.clearInterval(timer);
+  }, [visible, load]);
+
+  const onPress = async (tile: Tile) => {
+    if (busy !== null) return;
+    setBusy(tile.entity_id);
+    try {
+      const tiles = await pressEntity(tile.entity_id);
+      setSnapshot((previous) => (previous ? { ...previous, tiles } : previous));
+    } catch (err) {
+      toaster.toast({ title: "Domus", body: String(err) });
+    } finally {
+      setBusy(null);
+    }
+  };
+
+  if (!snapshot) {
+    return (
+      <PanelSection>
+        <PanelSectionRow>
+          <div style={{ fontSize: 12, opacity: 0.7 }}>
+            {error ? tr("en", "error", { message: error }) : tr("en", "loading")}
+          </div>
+        </PanelSectionRow>
+      </PanelSection>
+    );
+  }
+
+  if (showPair || !snapshot.pairing.configured) {
+    return <PairView pairing={snapshot.pairing} onBack={() => setShowPair(false)} />;
+  }
+
+  return (
+    <TilesView
+      snapshot={snapshot}
+      busy={busy}
+      onPress={onPress}
+      onShowPair={() => setShowPair(true)}
+    />
+  );
+}
+
+export default definePlugin(() => {
+  return {
+    name: "Domus",
+    titleView: <span style={{ fontWeight: 600, letterSpacing: "0.03em" }}>Domus</span>,
+    content: <Content />,
+    icon: <DomusIcon size={24} />,
+    onDismount() {
+      // nothing to clean up on the frontend side
+    },
+  };
+});
+
