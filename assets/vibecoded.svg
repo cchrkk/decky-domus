@@ -1,7 +1,0 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="560" height="112" viewBox="0 0 560 112">
-  <rect x="0.5" y="0.5" width="559" height="111" rx="12" fill="#1c1f26" stroke="#2b3038"/>
-  <rect x="0" y="22" width="4" height="68" rx="2" fill="#6ea8fe"/>
-  <circle cx="34" cy="56" r="5" fill="#4ec9a0"/>
-  <text x="52" y="51" fill="#6ea8fe" font-family="ui-sans-serif, system-ui, Segoe UI, sans-serif" font-size="24" font-weight="700" letter-spacing="2.5">VIBECODED</text>
-  <text x="52" y="75" fill="#8b929e" font-family="ui-sans-serif, system-ui, Segoe UI, sans-serif" font-size="13">AI-written. Human-decided, tried and corrected.</text>
-</svg>

@@ -29,7 +29,7 @@ PAIR_PORT = 8791
 PORT_TRIES = 15
 MAX_TILES = 60
 REQUEST_TIMEOUT = 10
-VERSION = "0.2.0"
+VERSION = "0.2.2"
 SUPPORTED_LANGS = ("en", "it", "de", "fr", "es", "pt-BR")
 
 ALLOWED_DOMAINS = (

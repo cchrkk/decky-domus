@@ -25,7 +25,7 @@ const finished = new Promise((resolve, reject) => {
 });
 archive.pipe(output);
 
-for (const file of ["plugin.json", "main.py", "requirements.txt", "LICENSE", "README.md", "SECURITY.md"]) {
+for (const file of ["plugin.json", "package.json", "main.py", "requirements.txt", "LICENSE", "README.md", "SECURITY.md"]) {
   archive.file(path.join(root, file), { name: file });
 }
 archive.file(dist, { name: "dist/index.js" });

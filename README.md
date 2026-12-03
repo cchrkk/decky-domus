@@ -10,7 +10,7 @@
 </p>
 
 <p align="center">
-  <img src="assets/vibecoded.svg" alt="Vibecoded: AI-written, human-decided, tried and corrected" width="380">
+  <strong>VIBECODED</strong> — AI-written. Human-decided, tried and corrected.
 </p>
 
 <p align="center">
@@ -18,7 +18,11 @@
   <img src="assets/screenshots/panel.jpg" alt="Domus phone panel with four entities" width="45%">
 </p>
 
-<p align="center"><sub>Phone setup · phone panel. The same entities appear in the Decky panel.</sub></p>
+<p align="center">
+  <img src="assets/screenshots/decky.png" alt="Domus panel inside the Decky Quick Access menu" width="55%">
+</p>
+
+<p align="center"><sub>Phone setup · phone panel · Decky Quick Access menu.</sub></p>
 
 Domus is a Decky Loader plugin. The phone page is served by the Deck on the local
 network; nothing leaves your LAN.
@@ -77,9 +81,9 @@ name, theme and logos.
 What that means before you point it at your home:
 
 - **The parts claimed here were tried for real** — the phone page in a browser,
-  the setup flow, the entity picker, the panel toggles, the six languages and the
-  release workflow. The QAM frontend builds and loads, but the current visual
-  check on the Steam Machine is still pending.
+  the setup flow, the entity picker, the panel toggles, the six languages, the
+  release workflow, and the plugin page inside the Decky Quick Access menu on a
+  real Steam Machine.
 - **AI-written code has specific failure modes.** The first version imported a
   Python module from the wrong directory and the plugin silently failed to load;
   the first release workflow failed because `archiver` changed its ESM export.
