@@ -5,7 +5,9 @@
   "type": "module",
   "scripts": {
     "build": "rollup -c",
-    "watch": "rollup -c -w"
+    "watch": "rollup -c -w",
+    "package": "node scripts/package.mjs",
+    "release": "npm run build && npm run package"
   },
   "keywords": [
     "decky",
@@ -22,6 +24,7 @@
     "@types/react": "19.1.1",
     "@types/react-dom": "19.1.1",
     "@types/react-router": "5.1.20",
+    "archiver": "^8.0.0",
     "rollup": "^4.53.3",
     "typescript": "^5.6.2"
   },

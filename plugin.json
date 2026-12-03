@@ -6,6 +6,6 @@
   "publish": {
     "tags": ["home-assistant", "smarthome", "utility"],
     "description": "Control Home Assistant lights, switches, scenes, scripts, automations and buttons from the Decky panel. Pair from your phone with a QR code.",
-    "image": ""
+    "image": "https://raw.githubusercontent.com/cchrkk/decky-domus/main/assets/banner.png"
   }
 }

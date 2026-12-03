@@ -2,8 +2,8 @@
 
 <p>
   <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="assets/lockup-dark.svg">
-    <img src="assets/lockup-light.svg" alt="Domus" width="180">
+    <source media="(prefers-color-scheme: dark)" srcset="assets/lockup-on-dark.svg">
+    <img src="assets/lockup-on-light.svg" alt="Domus" width="180">
   </picture>
 </p>
 
@@ -48,39 +48,38 @@ network; nothing leaves your LAN.
 
 ## Install
 
-Build, then copy the runtime files to the Deck and reload Decky:
+Download the latest `domus-v*.zip` from [Releases](https://github.com/cchrkk/decky-domus/releases)
+and install it with Decky's zip installer, or extract it to
+`~/homebrew/plugins/domus` and reload Decky.
 
-```sh
-npm install && npm run build
-scp -r dist main.py py_modules web src assets plugin.json requirements.txt \
-  deck@steamdeck.local:/tmp/domus
-ssh deck@steamdeck.local "sudo mkdir -p ~/homebrew/plugins/domus && \
-  sudo cp -r /tmp/domus/* ~/homebrew/plugins/domus/ && \
-  sudo systemctl restart plugin_loader"
-```
-
-Or from Windows, with SSH key access:
-
-```powershell
-./deploy.ps1 -HostName deck@steamdeck.local
-```
-
-`deploy.ps1` builds the frontend, copies the plugin to
-`~/homebrew/plugins/domus` and restarts `plugin_loader`. Use `-NoRestart` to skip
-the restart and reload Decky from its UI instead.
-
-Upgrading from the pre-rename **HA Touch** plugin? Run
-`./deploy.ps1 -OldPluginName ha-touch`: the old panel is removed and its
-`state.json` is migrated by the new plugin on first start.
+Domus is also submitted to the
+[Decky Plugins Extended](https://github.com/beallio/decky-plugins-extended)
+catalog, which can install and update it like a normal store plugin.
 
 ## Build
 
 ```sh
-npm install
+npm ci
 npm run build
+npm run package
 ```
 
-Output: `dist/index.js`.
+`npm run build` writes `dist/index.js`; `npm run package` writes one ZIP to
+`release/` with the runtime files only.
+
+## Releases
+
+The version in `package.json` is the release version; the tag must be `v` plus
+that version. The release workflow checks the pair, builds, packages exactly one
+ZIP and creates the GitHub release.
+
+```sh
+npm version 0.2.1
+git push origin main --follow-tags
+```
+
+A tag with a hyphen (`v0.3.0-beta.1`) is published as a prerelease; the extended
+catalog keeps prereleases in its testing channel.
 
 ## Usage
 
