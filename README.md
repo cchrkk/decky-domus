@@ -37,6 +37,7 @@ network; nothing leaves your LAN.
 | **Panel** | ordered entity buttons in the Quick Access menu, with a list or compact glance layout |
 | **Templates** | add read-only Home Assistant template cards above/below the buttons; Jinja is rendered by HA |
 | **Layout** | add, remove, reorder (drag or arrows) and size the buttons from Settings → Layout / Hotkeys |
+| **Icons** | pick any Material Design icon per item, or keep the domain default |
 | **Phone panel** | the same page works as a touch panel from the phone |
 | **Hotkeys** | 12 slots default to F13–F24; map any key to an entity and action, then bind it in Steam Input |
 | **Languages** | English, Italiano, Deutsch, Français, Español, Português (Brasil); the choice applies to the phone page and the Decky panel |
@@ -72,7 +73,8 @@ and install it with Decky's zip installer, or extract it to
 3. Enter the Home Assistant URL (e.g. `http://homeassistant.local:8123`) and a
    long-lived token.
 4. Pick entities and save. They appear in the QAM; tap to toggle/run.
-5. Open **Layout** to reorder items, add a template card, or change the button size.
+5. Open **Layout** to reorder items, add a template card, change an icon, or
+   change the button size.
 6. In **Settings**, choose the Deck view (List or Glance), language and button size.
 7. Open **Hotkeys** to bind F13–F24 (or another key) to an entity/action. In
    Steam Input, map a controller button or combo to the same key.
@@ -96,13 +98,25 @@ The listener needs the `deck` user to be in the `input` group (it is by
 default). The Hotkeys page shows whether the listener is active; if it is not,
 the plugin does not have permission to read input devices and will say so.
 
+## Layout and icons
+
+**Layout** lists every item in panel order. Use the arrows (or drag) to move it,
+`×` to remove it, and tap the icon to open the icon picker: 110 Material Design
+icons bundled with the plugin, searchable by name. Without a choice, an item
+uses the icon for its entity domain (light, switch, scene...).
+
+<p align="center">
+  <img src="assets/screenshots/icons.jpg" alt="Domus icon picker on the phone" width="45%">
+</p>
+
 ## Templates
 
 **Layout → Add template** creates a read-only info card. The template is Jinja
 sent to Home Assistant's `/api/template` endpoint and rendered there; it can
 read states and attributes, but it cannot call services. Use **Preview** to
 check it before adding. Template cards can be placed above or below entity
-buttons and reordered with the same layout controls.
+buttons and reordered with the same layout controls. Tap the icon in **Layout**
+to give the card any Material Design icon.
 
 ## How this was built — vibecoded
 
@@ -150,7 +164,9 @@ npm run package
 ```
 
 `npm run build` writes `dist/index.js`; `npm run package` writes one ZIP to
-`release/` with the runtime files only.
+`release/` with the runtime files only. The icon table in `src/icons.js` is
+generated from `@mdi/js`: edit `scripts/build-icons.mjs` and run
+`node scripts/build-icons.mjs` to regenerate it.
 
 ## Releases
 

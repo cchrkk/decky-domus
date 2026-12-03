@@ -162,7 +162,7 @@
         </label>
         <label class="field">
           <span data-i18n="template.templateLabel">Template</span>
-          <textarea id="templateText" rows="4" placeholder="{{ states('sensor.temperature') }} °C"></textarea>
+          <textarea id="templateText" rows="4" spellcheck="false" placeholder="{{ states('sensor.temperature') }} °C"></textarea>
         </label>
         <div class="actions">
           <button id="previewTemplate" class="ghost" type="button" data-i18n="template.preview">Preview</button>
@@ -172,6 +172,17 @@
       </div>
     </section>
   </main>
+
+  <div id="iconPicker" class="icon-picker" hidden>
+    <div class="icon-picker-card" role="dialog" aria-modal="true">
+      <div class="row between">
+        <h2 data-i18n="icons.title">Icon</h2>
+        <button id="closeIconPicker" class="icon-button" type="button" aria-label="Close">×</button>
+      </div>
+      <input id="iconSearch" class="search" type="search" data-i18n-placeholder="icons.search" placeholder="Search icons..." autocomplete="off" spellcheck="false" />
+      <div id="iconGrid" class="icon-grid"></div>
+    </div>
+  </div>
 
   <div id="toast" class="toast" role="status" aria-live="polite" hidden></div>
   <script type="module" src="/app.js"></script>

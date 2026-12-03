@@ -12,6 +12,7 @@ import {
 } from "@decky/api";
 import { useCallback, useEffect, useState } from "react";
 import { DomusIcon } from "./DomusIcon";
+import { DOMAIN_ICON, MDI_ICONS } from "./icons.js";
 import { LOCALES as RAW_LOCALES } from "./locales.js";
 
 type Lang = "en" | "it" | "de" | "fr" | "es" | "pt-BR";
@@ -38,6 +39,7 @@ type EntityItem = {
   state: string;
   unit?: string | null;
   available: boolean;
+  icon?: string;
 };
 
 type TemplateItem = {
@@ -46,6 +48,7 @@ type TemplateItem = {
   title: string;
   text: string;
   error?: string | null;
+  icon?: string;
 };
 
 type PanelItem = EntityItem | TemplateItem;
@@ -62,18 +65,40 @@ type Snapshot = {
 const getSnapshot = callable<[], Snapshot>("get_snapshot");
 const pressEntity = callable<[entity_id: string], PanelItem[]>("press_entity");
 
-const DOMAIN_CODES: Record<string, string> = {
-  light: "LT",
-  switch: "SW",
-  fan: "FN",
-  input_boolean: "HB",
-  cover: "CV",
-  scene: "SC",
-  script: "SR",
-  automation: "AU",
-  button: "BT",
-  input_button: "IB",
-};
+const DOMAIN_ICONS: Record<string, string> = DOMAIN_ICON;
+
+const ICONS: Record<string, string> = MDI_ICONS;
+
+function MdiIcon({
+  name,
+  size = 16,
+  opacity = 0.8,
+}: {
+  name?: string;
+  size?: number;
+  opacity?: number;
+}) {
+  const path = ICONS[name ?? ""] ?? ICONS["mdi:information-outline"];
+  if (!path) return null;
+  return (
+    <svg
+      viewBox="0 0 24 24"
+      width={size}
+      height={size}
+      fill="currentColor"
+      style={{ flex: "0 0 auto", opacity }}
+      aria-hidden="true"
+    >
+      <path d={path} />
+    </svg>
+  );
+}
+
+function itemIcon(item: PanelItem): string {
+  if (item.icon) return item.icon;
+  if (item.type === "entity") return DOMAIN_ICONS[item.domain] ?? "mdi:information-outline";
+  return "mdi:information-outline";
+}
 
 function tr(lang: Lang, key: string, vars?: Record<string, string | number>): string {
   let text = LOCALES[lang]?.[key] ?? LOCALES.en[key] ?? key;
@@ -207,6 +232,9 @@ function TilesView({
                 >
                   <div
                     style={{
+                      display: "flex",
+                      alignItems: "center",
+                      gap: 5,
                       fontSize: 10,
                       letterSpacing: "0.07em",
                       textTransform: "uppercase",
@@ -214,6 +242,7 @@ function TilesView({
                       marginBottom: 3,
                     }}
                   >
+                    <MdiIcon name={itemIcon(item)} size={13} opacity={1} />
                     {item.title || tr(pairing.lang, "editor.template")}
                   </div>
                   <div
@@ -249,19 +278,7 @@ function TilesView({
                     opacity: item.available ? 1 : 0.5,
                   }}
                 >
-                  <span
-                    style={{
-                      fontFamily: MONO,
-                      fontSize: 9,
-                      letterSpacing: "0.08em",
-                      color: "rgba(255,255,255,.55)",
-                      border: "1px solid rgba(255,255,255,.18)",
-                      borderRadius: 2,
-                      padding: "2px 4px",
-                    }}
-                  >
-                    {DOMAIN_CODES[item.domain] ?? "··"}
-                  </span>
+                  <MdiIcon name={itemIcon(item)} size={16} />
                   <span
                     style={{
                       flex: 1,
@@ -352,6 +369,9 @@ function GlanceView({
                     >
                       <div
                         style={{
+                          display: "flex",
+                          alignItems: "center",
+                          gap: 5,
                           fontSize: 10,
                           letterSpacing: "0.07em",
                           textTransform: "uppercase",
@@ -359,6 +379,7 @@ function GlanceView({
                           marginBottom: 3,
                         }}
                       >
+                        <MdiIcon name={itemIcon(item)} size={13} opacity={1} />
                         {item.title || tr(pairing.lang, "editor.template")}
                       </div>
                       <div
@@ -396,13 +417,13 @@ function GlanceView({
                   >
                     <span
                       style={{
-                        fontFamily: MONO,
-                        fontSize: 9,
-                        letterSpacing: "0.08em",
-                        opacity: 0.6,
+                        display: "flex",
+                        alignItems: "center",
+                        gap: 5,
+                        opacity: 0.7,
                       }}
                     >
-                      {DOMAIN_CODES[item.domain] ?? "··"}
+                      <MdiIcon name={itemIcon(item)} size={14} opacity={1} />
                     </span>
                     <span
                       style={{

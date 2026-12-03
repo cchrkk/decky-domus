@@ -231,6 +231,7 @@ def _normalize_items(raw: Any) -> list[dict[str, Any]]:
                     "id": f"e:{entity_id}",
                     "type": "entity",
                     "entity_id": entity_id,
+                    "icon": str(entry.get("icon") or "").strip()[:64],
                 }
             )
         elif kind == "template":
@@ -251,6 +252,7 @@ def _normalize_items(raw: Any) -> list[dict[str, Any]]:
                     "type": "template",
                     "title": str(entry.get("title") or "").strip()[:80] or "Info",
                     "template": template,
+                    "icon": str(entry.get("icon") or "").strip()[:64],
                 }
             )
         if len(result) >= MAX_TILES:
@@ -743,7 +745,11 @@ class Plugin:
                 else:
                     payload = _entity_payload(item)
                 payload.update(
-                    {"id": definition.get("id"), "type": "entity"}
+                    {
+                        "id": definition.get("id"),
+                        "type": "entity",
+                        "icon": definition.get("icon") or "",
+                    }
                 )
                 rendered.append(payload)
             elif definition.get("type") == "template":
@@ -755,6 +761,7 @@ class Plugin:
                         "title": definition.get("title", "Info"),
                         "text": "",
                         "error": None,
+                        "icon": definition.get("icon") or "",
                     }
                 )
                 templates.append((index, definition))
@@ -782,6 +789,7 @@ class Plugin:
         app.router.add_get("/app.js", self._handle_asset)
         app.router.add_get("/style.css", self._handle_asset)
         app.router.add_get("/locales.js", self._handle_locales)
+        app.router.add_get("/icons.js", self._handle_icons)
         app.router.add_get("/assets/{name}", self._handle_asset_file)
         app.router.add_get("/api/ping", self._handle_ping)
         app.router.add_get("/api/status", self._handle_status)
@@ -842,6 +850,12 @@ class Plugin:
 
     async def _handle_locales(self, request: web.Request) -> web.StreamResponse:
         path = PLUGIN_DIR / "src" / "locales.js"
+        if not path.is_file():
+            raise web.HTTPNotFound()
+        return web.FileResponse(path, headers={"Cache-Control": "no-cache"})
+
+    async def _handle_icons(self, request: web.Request) -> web.StreamResponse:
+        path = PLUGIN_DIR / "src" / "icons.js"
         if not path.is_file():
             raise web.HTTPNotFound()
         return web.FileResponse(path, headers={"Cache-Control": "no-cache"})

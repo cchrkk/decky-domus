@@ -1,4 +1,5 @@
 import { LANGUAGES, LOCALES } from "./locales.js";
+import { DOMAIN_ICON, MDI_ICONS, MDI_NAMES } from "./icons.js";
 
 (() => {
   "use strict";
@@ -74,6 +75,8 @@ import { LANGUAGES, LOCALES } from "./locales.js";
     hotkeys: [],
     hotkeysReady: false,
     hotkeysError: "",
+    iconTarget: null,
+    iconCurrent: "",
     pickerReturn: "panel",
     configured: false,
     max: 60,
@@ -83,6 +86,23 @@ import { LANGUAGES, LOCALES } from "./locales.js";
 
   let bannerTimer = null;
   let toastTimer = null;
+
+  function iconSvg(name, size = 18) {
+    const pathData =
+      MDI_ICONS[name] ||
+      MDI_ICONS["mdi:information-outline"] ||
+      MDI_ICONS["mdi:home"];
+    const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+    svg.setAttribute("viewBox", "0 0 24 24");
+    svg.setAttribute("width", String(size));
+    svg.setAttribute("height", String(size));
+    svg.setAttribute("fill", "currentColor");
+    svg.setAttribute("aria-hidden", "true");
+    const path = document.createElementNS("http://www.w3.org/2000/svg", "path");
+    path.setAttribute("d", pathData);
+    svg.appendChild(path);
+    return svg;
+  }
 
   function t(key, vars) {
     const dict = LOCALES[state.lang] || LOCALES.en;
@@ -349,7 +369,12 @@ import { LANGUAGES, LOCALES } from "./locales.js";
         if (tile.error) card.classList.add("info-error");
         const title = document.createElement("div");
         title.className = "info-title";
-        title.textContent = tile.title || t("editor.template");
+        title.appendChild(
+          iconSvg(tile.icon || "mdi:information-outline", 14),
+        );
+        const titleText = document.createElement("span");
+        titleText.textContent = tile.title || t("editor.template");
+        title.appendChild(titleText);
         const body = document.createElement("div");
         body.className = "info-text";
         body.textContent = tile.error
@@ -367,9 +392,8 @@ import { LANGUAGES, LOCALES } from "./locales.js";
       button.dataset.id = tile.entity_id;
       button.disabled = !tile.available;
 
-      const code = document.createElement("span");
-      code.className = "tile-code";
-      code.textContent = DOMAIN_CODES[tile.domain] || "··";
+      const icon = iconSvg(tile.icon || DOMAIN_ICON[tile.domain], 20);
+      icon.classList.add("tile-icon");
 
       const name = document.createElement("span");
       name.className = "tile-name";
@@ -379,7 +403,7 @@ import { LANGUAGES, LOCALES } from "./locales.js";
       label.className = "tile-state";
       label.textContent = stateLabel(tile);
 
-      button.append(code, name, label);
+      button.append(icon, name, label);
       button.addEventListener("click", () => pressTile(tile, button));
       wrap.appendChild(button);
     }
@@ -511,24 +535,34 @@ import { LANGUAGES, LOCALES } from "./locales.js";
 
       const body = document.createElement("div");
       body.className = "item-body";
-      const code = document.createElement("span");
-      code.className = "tile-code";
+      const iconButton = document.createElement("button");
+      iconButton.type = "button";
+      iconButton.className = "item-icon";
+      iconButton.title = t("icons.choose");
+      const domain = item.type === "entity"
+        ? String(item.entity_id || "").split(".", 1)[0]
+        : "";
+      iconButton.appendChild(
+        iconSvg(
+          item.icon || DOMAIN_ICON[domain] || "mdi:information-outline",
+          18,
+        ),
+      );
+      iconButton.addEventListener("click", () => openIconPicker(index));
       const name = document.createElement("span");
       name.className = "item-name";
       const meta = document.createElement("span");
       meta.className = "item-meta";
 
       if (item.type === "template") {
-        code.textContent = "TX";
         name.textContent = item.title || t("editor.template");
         meta.textContent = String(item.template || "").slice(0, 120);
       } else {
         const entityId = String(item.entity_id || "");
-        code.textContent = DOMAIN_CODES[entityId.split(".", 1)[0]] || "EN";
         name.textContent = entityLabel(entityId);
         meta.textContent = entityId;
       }
-      body.append(code, name, meta);
+      body.append(iconButton, name, meta);
 
       const actions = document.createElement("span");
       actions.className = "item-actions";
@@ -580,6 +614,67 @@ import { LANGUAGES, LOCALES } from "./locales.js";
       row.append(handle, body, actions);
       wrap.appendChild(row);
     });
+  }
+
+  function renderIconGrid(query = "") {
+    const grid = $("iconGrid");
+    if (!grid) return;
+    grid.textContent = "";
+    const needle = query.trim().toLowerCase();
+
+    const auto = document.createElement("button");
+    auto.type = "button";
+    auto.className = "icon-choice auto";
+    auto.title = t("icons.auto");
+    auto.setAttribute("aria-pressed", String(!state.iconCurrent));
+    auto.appendChild(iconSvg("mdi:home-outline", 20));
+    const autoLabel = document.createElement("span");
+    autoLabel.textContent = t("icons.auto");
+    auto.appendChild(autoLabel);
+    auto.addEventListener("click", () => chooseIcon(""));
+    grid.appendChild(auto);
+
+    const names = MDI_NAMES.filter((name) =>
+      name.slice(4).toLowerCase().includes(needle),
+    );
+    for (const name of names) {
+      const button = document.createElement("button");
+      button.type = "button";
+      button.className = "icon-choice";
+      button.title = name.slice(4);
+      button.setAttribute("aria-pressed", String(name === state.iconCurrent));
+      button.appendChild(iconSvg(name, 20));
+      button.addEventListener("click", () => chooseIcon(name));
+      grid.appendChild(button);
+    }
+
+    if (!names.length) {
+      const empty = document.createElement("p");
+      empty.className = "empty-inline";
+      empty.textContent = t("icons.empty");
+      grid.appendChild(empty);
+    }
+  }
+
+  function openIconPicker(index) {
+    state.iconTarget = index;
+    state.iconCurrent = state.items[index]?.icon || "";
+    $("iconSearch").value = "";
+    renderIconGrid();
+    $("iconPicker").hidden = false;
+  }
+
+  function closeIconPicker() {
+    state.iconTarget = null;
+    $("iconPicker").hidden = true;
+  }
+
+  function chooseIcon(name) {
+    if (state.iconTarget === null) return;
+    state.items[state.iconTarget].icon = name;
+    renderItemsEditor();
+    closeIconPicker();
+    void saveLayout(true);
   }
 
   function moveItem(index, delta) {
@@ -1016,6 +1111,16 @@ import { LANGUAGES, LOCALES } from "./locales.js";
   });
   $("previewTemplate").addEventListener("click", () => void previewTemplate());
   $("addTemplate").addEventListener("click", () => void addTemplate());
+  $("closeIconPicker").addEventListener("click", closeIconPicker);
+  $("iconSearch").addEventListener("input", () =>
+    renderIconGrid($("iconSearch").value),
+  );
+  $("iconPicker").addEventListener("click", (event) => {
+    if (event.target === $("iconPicker")) closeIconPicker();
+  });
+  document.addEventListener("keydown", (event) => {
+    if (event.key === "Escape" && !$("iconPicker").hidden) closeIconPicker();
+  });
   $("tileSize").addEventListener("change", () => {
     void applySetting({ tile_size: $("tileSize").value });
   });
