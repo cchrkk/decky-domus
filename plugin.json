@@ -1,7 +1,7 @@
 {
   "name": "Domus",
   "author": "Domus contributors",
-  "flags": [],
+  "flags": ["root"],
   "api_version": 1,
   "publish": {
     "tags": ["home-assistant", "smarthome", "utility"],

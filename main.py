@@ -370,11 +370,14 @@ class StateStore:
             try:
                 os.chmod(SETTINGS_DIR, 0o700)
                 os.chmod(tmp, 0o600)
+                os.chown(tmp, 1000, 1000)
             except OSError:
                 pass
             os.replace(tmp, STATE_FILE)
             try:
                 os.chmod(STATE_FILE, 0o600)
+                os.chown(STATE_FILE, 1000, 1000)
+                os.chown(SETTINGS_DIR, 1000, 1000)
             except OSError:
                 pass
         except Exception:

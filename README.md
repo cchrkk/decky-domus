@@ -97,18 +97,12 @@ mapping is done by Steam Input:
 3. The backend listens on `/dev/input/event*` read-only and calls Home
    Assistant when the key arrives.
 
-Decky starts plugin backends without supplementary groups, so the `deck` user
-being in the `input` group is not enough. Grant read access to the event devices
-with this udev rule, then reload udev and restart Decky:
-
-```sh
-sudo tee /etc/udev/rules.d/99-domus-input.rules >/dev/null <<'EOF'
-# Domus: Decky plugins start without supplementary groups.
-SUBSYSTEM=="input", KERNEL=="event*", RUN+="/usr/bin/setfacl -m u:deck:rw /dev/input/%k"
-EOF
-sudo udevadm control --reload-rules
-sudo udevadm trigger --subsystem-match=input
-```
+Decky starts plugin backends as `deck` without supplementary groups, so they
+cannot read `/dev/input/event*` even when `deck` is in the `input` group. Domus
+therefore sets the Decky `root` flag in `plugin.json`: the backend can read the
+Steam Input virtual keyboard directly, with no udev rule and no system file
+changes. The cost is that the plugin process runs as root; see
+[SECURITY.md](SECURITY.md).
 
 The listener rescans `/dev/input` every two seconds, so controller virtual
 keyboards that appear later are picked up. The Hotkeys page shows the last key
