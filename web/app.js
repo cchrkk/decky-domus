@@ -65,6 +65,7 @@ import { DOMAIN_ICON, MDI_ICONS, MDI_NAMES } from "./icons.js";
   const state = {
     lang: "en",
     conn: { mode: "idle", key: null },
+    haUrl: "",
     entities: [],
     selected: new Set(),
     filter: "all",
@@ -1070,6 +1071,7 @@ import { DOMAIN_ICON, MDI_ICONS, MDI_NAMES } from "./icons.js";
     state.hotkeysError = status.hotkeys_error || "";
     state.lastKey = status.last_key || "";
     $("haUrl").value = status.ha_url || "";
+    state.haUrl = status.ha_url || "";
     $("tileSize").value = state.tileSize;
     $("viewMode").value = state.view;
     $("disconnect").hidden = !state.configured;
@@ -1182,6 +1184,8 @@ import { DOMAIN_ICON, MDI_ICONS, MDI_NAMES } from "./icons.js";
 
     const button = $("saveConfig");
     const label = button.textContent;
+    const wasConfigured = state.configured;
+    const urlChanged = state.haUrl !== url;
     button.disabled = true;
     button.textContent = t("setup.checking");
     try {
@@ -1193,7 +1197,11 @@ import { DOMAIN_ICON, MDI_ICONS, MDI_NAMES } from "./icons.js";
       await refreshStatus();
       setConn("ok");
       toast(t("setup.connected", { count: result.entity_count }));
-      await openPicker("panel");
+      if (wasConfigured && !urlChanged) {
+        await openPanel();
+      } else {
+        await openPicker("panel");
+      }
     } catch (error) {
       setConn("err");
       banner(error.message);

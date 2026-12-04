@@ -1,6 +1,6 @@
 {
   "name": "decky-domus",
-  "version": "0.3.1",
+  "version": "0.3.2",
   "description": "Decky plugin to control Home Assistant entities, paired from a phone via QR code",
   "type": "module",
   "scripts": {
