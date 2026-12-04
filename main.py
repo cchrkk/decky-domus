@@ -36,7 +36,7 @@ MAX_TILES = 60
 MAX_TEMPLATES = 20
 MAX_TEMPLATE_LEN = 2000
 REQUEST_TIMEOUT = 10
-VERSION = "0.3.0"
+VERSION = "0.3.1"
 SUPPORTED_LANGS = ("en", "it", "de", "fr", "es", "pt-BR")
 SUPPORTED_SIZES = ("small", "normal", "large")
 SUPPORTED_VIEWS = ("list", "glance")
@@ -201,7 +201,7 @@ def _entity_payload(item: dict[str, Any]) -> dict[str, Any]:
         "domain": domain,
         "state": str(item.get("state", "")),
         "unit": attrs.get("unit_of_measurement"),
-        "available": str(item.get("state", "")) not in ("unavailable", "unknown"),
+        "available": str(item.get("state", "")) != "unavailable",
     }
 
 
