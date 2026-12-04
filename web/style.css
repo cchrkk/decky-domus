@@ -63,6 +63,16 @@ body {
 .conn[data-state="ok"] .dot { background: var(--ok); }
 .conn[data-state="err"] .dot { background: var(--err); }
 
+.version {
+  padding: 2px 5px;
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  color: var(--muted);
+  font-family: var(--mono);
+  font-size: 10px;
+  letter-spacing: 0.02em;
+}
+
 .lang {
   padding: 3px 8px;
   border: 1px solid var(--border);
@@ -199,6 +209,29 @@ button:hover:not(:disabled) { border-color: var(--accent); }
 .danger { background: #2a1a1c; border-color: #55272b; color: #ffc9cd; }
 
 .divider { height: 1px; background: var(--border); margin: 18px 0; }
+
+.diag-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+  margin: 8px 0 10px;
+}
+
+.diag-grid > div {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 7px 9px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: #181b21;
+  color: var(--muted);
+  font-size: 12px;
+}
+
+.diag-grid strong { color: var(--text); font-family: var(--mono); font-weight: 600; }
+.diag-link { color: var(--accent); font-size: 12px; }
 .row { display: flex; align-items: flex-start; gap: 12px; }
 .between { justify-content: space-between; }
 

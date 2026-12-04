@@ -66,6 +66,10 @@ import { DOMAIN_ICON, MDI_ICONS, MDI_NAMES } from "./icons.js";
     lang: "en",
     conn: { mode: "idle", key: null },
     haUrl: "",
+    version: "",
+    panelCount: 0,
+    templateCount: 0,
+    pressCount: 0,
     entities: [],
     selected: new Set(),
     filter: "all",
@@ -1072,6 +1076,24 @@ import { DOMAIN_ICON, MDI_ICONS, MDI_NAMES } from "./icons.js";
     state.lastKey = status.last_key || "";
     $("haUrl").value = status.ha_url || "";
     state.haUrl = status.ha_url || "";
+    state.version = status.version || "";
+    state.pressCount = Number(status.press_count) || 0;
+    const items = Array.isArray(status.items) ? status.items : [];
+    state.panelCount = items.length;
+    state.templateCount = items.filter((item) => item.type === "template").length;
+    const version = $("version");
+    if (version) {
+      version.textContent = state.version ? `v${state.version}` : "";
+      version.hidden = !state.version;
+    }
+    const diagnostics = $("diagnostics");
+    if (diagnostics) {
+      diagnostics.hidden = !state.configured;
+      $("diagItems").textContent = String(state.panelCount);
+      $("diagTemplates").textContent = String(state.templateCount);
+      $("diagPresses").textContent = String(state.pressCount);
+      $("diagVersion").textContent = state.version ? `v${state.version}` : "—";
+    }
     $("tileSize").value = state.tileSize;
     $("viewMode").value = state.view;
     $("disconnect").hidden = !state.configured;

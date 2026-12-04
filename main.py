@@ -36,7 +36,7 @@ MAX_TILES = 60
 MAX_TEMPLATES = 20
 MAX_TEMPLATE_LEN = 2000
 REQUEST_TIMEOUT = 10
-VERSION = "0.3.2"
+VERSION = "0.3.3"
 SUPPORTED_LANGS = ("en", "it", "de", "fr", "es", "pt-BR")
 SUPPORTED_SIZES = ("small", "normal", "large")
 SUPPORTED_VIEWS = ("list", "glance")
@@ -342,6 +342,11 @@ class StateStore:
         data.setdefault("view", "list")
         if data["view"] not in SUPPORTED_VIEWS:
             data["view"] = "list"
+        data.setdefault("press_count", 0)
+        try:
+            data["press_count"] = max(0, int(data["press_count"]))
+        except (TypeError, ValueError):
+            data["press_count"] = 0
         data["hotkeys"] = _normalize_hotkeys(data.get("hotkeys"))
         data.setdefault("pair_key", secrets.token_urlsafe(18))
 
@@ -405,6 +410,13 @@ class StateStore:
     def view(self) -> str:
         value = str(self.data.get("view", "list"))
         return value if value in SUPPORTED_VIEWS else "list"
+
+    @property
+    def press_count(self) -> int:
+        try:
+            return max(0, int(self.data.get("press_count", 0)))
+        except (TypeError, ValueError):
+            return 0
 
     @property
     def hotkeys(self) -> list[dict[str, Any]]:
@@ -673,7 +685,12 @@ class Plugin:
         if entity_id.split(".", 1)[0] not in ALLOWED_DOMAINS:
             raise ValueError("Unsupported entity")
         await self.ha.call_service(entity_id)
+        self._count_press()
         return await self._render_items()
+
+    def _count_press(self) -> None:
+        self.store.data["press_count"] = self.store.press_count + 1
+        self.store.save()
 
     async def refresh(self) -> list[dict[str, Any]]:
         return await self._render_items()
@@ -713,6 +730,7 @@ class Plugin:
             return
         try:
             await self.ha.call_service(entity_id, action)
+            self._count_press()
             decky.logger.info("Domus: hotkey %s -> %s", entry.get("key"), entity_id)
         except Exception as exc:
             decky.logger.warning("Domus: hotkey failed: %s", exc)
@@ -911,6 +929,7 @@ class Plugin:
                 "items": self.store.items,
                 "tile_size": self.store.tile_size,
                 "view": self.store.view,
+                "press_count": self.store.press_count,
                 "hotkeys": self.store.hotkeys,
                 "hotkeys_ready": self.hotkeys_ready,
                 "hotkeys_error": self.hotkeys_error,
@@ -1185,6 +1204,7 @@ class Plugin:
             return web.json_response(
                 {"error": str(exc), "code": "unsupported_domain"}, status=400
             )
+        self._count_press()
         return web.json_response({"ok": True, "items": await self._render_items()})
 
     async def _handle_lang(self, request: web.Request) -> web.StreamResponse:

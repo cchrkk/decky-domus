@@ -16,6 +16,7 @@
     </div>
     <div class="top-meta">
       <span id="conn" class="conn" data-state="idle"><span class="dot"></span><span id="connText">Deck</span></span>
+      <span id="version" class="version" hidden></span>
       <button id="langBtn" class="lang" type="button" aria-label="Language">EN</button>
     </div>
   </header>
@@ -72,6 +73,18 @@
         <button id="saveConfig" class="primary" data-i18n="setup.verify">Verify and save</button>
         <button id="openHa" class="ghost" type="button" data-i18n="setup.openHa">Open HA</button>
         <button id="setupToPanel" class="ghost" type="button" data-i18n="nav.back" hidden>Back</button>
+      </div>
+
+      <div id="diagnostics" class="diagnostics" hidden>
+        <div class="divider"></div>
+        <div class="kicker" data-i18n="diag.kicker">Info</div>
+        <div class="diag-grid">
+          <div><span data-i18n="diag.items">Panel items</span><strong id="diagItems">0</strong></div>
+          <div><span data-i18n="diag.templates">Templates</span><strong id="diagTemplates">0</strong></div>
+          <div><span data-i18n="diag.presses">Presses</span><strong id="diagPresses">0</strong></div>
+          <div><span data-i18n="diag.version">Version</span><strong id="diagVersion">-</strong></div>
+        </div>
+        <a class="diag-link" href="https://github.com/cchrkk/decky-domus" target="_blank" rel="noopener" data-i18n="diag.github">GitHub: source, releases and issues</a>
       </div>
 
       <div class="divider"></div>
